@@ -445,6 +445,12 @@ bool BufferViewFilter::bufferLessThan(const QModelIndex& source_left, const QMod
         }
         // Otherwise, do the normal sorting (sorting happens within each priority bracket)
     }
+    if (config() && config()->sortAlphabetically()) {
+        // Sort live by type and name. The stored buffer list is only alphabetical at
+        // insertion time, so it drifts after query renames, other clients' changes, or
+        // enabling the option on an existing view.
+        return bufferIdLessThan(leftBufferId, rightBufferId);
+    }
     if (config()) {
         int leftPos = config()->bufferList().indexOf(leftBufferId);
         int rightPos = config()->bufferList().indexOf(rightBufferId);
