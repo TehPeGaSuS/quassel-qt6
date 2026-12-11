@@ -84,20 +84,15 @@ void BufferViewSettingsPage::reset()
     ui.bufferViewList->clear();
     ui.deleteBufferView->setEnabled(false);
 
-    QHash<BufferViewConfig*, BufferViewConfig*>::iterator changedConfigIter = _changedBufferViews.begin();
-    QHash<BufferViewConfig*, BufferViewConfig*>::iterator changedConfigIterEnd = _changedBufferViews.end();
-    BufferViewConfig* config;
-    while (changedConfigIter != changedConfigIterEnd) {
-        config = changedConfigIter.value();
-        changedConfigIter = _changedBufferViews.erase(changedConfigIter);
+    // Take the containers before walking them: erasing while comparing against a cached
+    // end() runs past the end with Qt 6's contiguous QList and crashed on Apply.
+    const QHash<BufferViewConfig*, BufferViewConfig*> changedConfigs = std::exchange(_changedBufferViews, {});
+    for (BufferViewConfig* config : changedConfigs) {
         config->deleteLater();
     }
 
-    QList<BufferViewConfig*>::iterator newConfigIter = _newBufferViews.begin();
-    QList<BufferViewConfig*>::iterator newConfigIterEnd = _newBufferViews.end();
-    while (newConfigIter != newConfigIterEnd) {
-        config = *newConfigIter;
-        newConfigIter = _newBufferViews.erase(newConfigIter);
+    const QList<BufferViewConfig*> newConfigs = std::exchange(_newBufferViews, {});
+    for (BufferViewConfig* config : newConfigs) {
         config->deleteLater();
     }
 
@@ -161,22 +156,14 @@ void BufferViewSettingsPage::save()
         Client::bufferViewManager()->requestDeleteBufferViews(deleteConfigs);
     }
 
-    QHash<BufferViewConfig*, BufferViewConfig*>::iterator changedConfigIter = _changedBufferViews.begin();
-    QHash<BufferViewConfig*, BufferViewConfig*>::iterator changedConfigIterEnd = _changedBufferViews.end();
-    BufferViewConfig *config, *changedConfig;
-    while (changedConfigIter != changedConfigIterEnd) {
-        config = changedConfigIter.key();
-        changedConfig = changedConfigIter.value();
-        changedConfigIter = _changedBufferViews.erase(changedConfigIter);
-        config->requestUpdate(changedConfig->toVariantMap());
-        changedConfig->deleteLater();
+    const QHash<BufferViewConfig*, BufferViewConfig*> changedBufferViews = std::exchange(_changedBufferViews, {});
+    for (auto it = changedBufferViews.cbegin(); it != changedBufferViews.cend(); ++it) {
+        it.key()->requestUpdate(it.value()->toVariantMap());
+        it.value()->deleteLater();
     }
 
-    QList<BufferViewConfig*>::iterator newConfigIter = _newBufferViews.begin();
-    QList<BufferViewConfig*>::iterator newConfigIterEnd = _newBufferViews.end();
-    while (newConfigIter != newConfigIterEnd) {
-        config = *newConfigIter;
-        newConfigIter = _newBufferViews.erase(newConfigIter);
+    const QList<BufferViewConfig*> newBufferViews = std::exchange(_newBufferViews, {});
+    for (BufferViewConfig* config : newBufferViews) {
         newConfigs << config->toVariantMap();
         config->deleteLater();
     }
