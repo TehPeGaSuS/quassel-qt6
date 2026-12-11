@@ -202,9 +202,14 @@ void ChatScene::applyAutoFitColumns()
     qreal firstPos = std::ceil(_autoTimestampWidth + padding + _firstColHandle->width() / 2);
     qreal senderWidth = _autoSenderWidth;
     qreal secondPos = std::ceil(firstPos + _firstColHandle->width() / 2 + senderWidth + padding + _secondColHandle->width() / 2);
-    // Leave room for the contents column
-    secondPos = qMin(secondPos, _sceneRect.width() - minContentsWidth);
-    firstPos = qMin(firstPos, secondPos - _secondColHandle->width());
+    // Leave room for the contents column. While the view is still being created its width
+    // is close to 0; don't fit to that, setWidth() calls us again once the real width is known.
+    const qreal maxSecondPos = _sceneRect.width() - minContentsWidth;
+    if (secondPos > maxSecondPos) {
+        if (maxSecondPos <= firstPos + _firstColHandle->width() + _secondColHandle->width())
+            return;
+        secondPos = maxSecondPos;
+    }
     if (firstPos == _firstColHandlePos && secondPos == _secondColHandlePos)
         return;
 
@@ -629,6 +634,8 @@ void ChatScene::setWidth(qreal width)
     if (width == _sceneRect.width())
         return;
     layout(0, _lines.count() - 1, width);
+    if (_autoFitColumns)
+        applyAutoFitColumns();
 }
 
 void ChatScene::layout(int start, int end, qreal width)
