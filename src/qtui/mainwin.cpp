@@ -1169,6 +1169,29 @@ void MainWin::setupToolBars()
     QtUi::toolBarActionProvider()->addActions(_nickToolBar, ToolBarActionProvider::NickToolBar);
     _toolbarMenu->addAction(_nickToolBar->toggleViewAction());
 
+#ifndef HAVE_KDE
+    // Qt 6 no longer gets "text beside icon" from the GTK platform theme, so the toolbars
+    // showed bare icons. Make the labels explicit and let the user turn them off.
+    {
+        auto applyToolBarLabels = [this](bool show) {
+            const Qt::ToolButtonStyle style = show ? Qt::ToolButtonTextBesideIcon : Qt::ToolButtonIconOnly;
+            _mainToolBar->setToolButtonStyle(style);
+            _nickToolBar->setToolButtonStyle(style);
+        };
+        const bool showLabels = QtUiSettings().value("ToolBarTextLabels", true).toBool();
+        applyToolBarLabels(showLabels);
+
+        _toolbarMenu->addSeparator();
+        QAction* labelsAction = _toolbarMenu->addAction(tr("Show Text Labels"));
+        labelsAction->setCheckable(true);
+        labelsAction->setChecked(showLabels);
+        connect(labelsAction, &QAction::toggled, this, [applyToolBarLabels](bool show) {
+            applyToolBarLabels(show);
+            QtUiSettings().setValue("ToolBarTextLabels", show);
+        });
+    }
+#endif
+
 #ifdef Q_OS_MAC
     QtUiSettings uiSettings;
 
