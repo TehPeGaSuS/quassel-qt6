@@ -304,6 +304,13 @@ add_subdirectory(data)
 add_subdirectory(icons)
 add_subdirectory(pics)
 if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/po/CMakeLists.txt")
+    # The quassel-i18n submodule only knows the Qt 5 tool targets and silently skips
+    # translations without them. Map them to the Qt 6 tools.
+    foreach(_tool lconvert lupdate lrelease)
+        if (TARGET Qt6::${_tool} AND NOT TARGET Qt5::${_tool})
+            add_executable(Qt5::${_tool} ALIAS Qt6::${_tool})
+        endif()
+    endforeach()
     add_subdirectory(po)
 else()
     message(WARNING "Skipping translations because the 'po' submodule is not checked out")
