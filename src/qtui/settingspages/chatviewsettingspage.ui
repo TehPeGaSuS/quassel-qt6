@@ -95,6 +95,61 @@
     </widget>
    </item>
    <item>
+    <layout class="QHBoxLayout" name="senderMaxCharsLayout">
+     <item>
+      <widget class="QLabel" name="senderMaxCharsLabel">
+       <property name="text">
+        <string>Auto-fit sender column up to:</string>
+       </property>
+       <property name="buddy">
+        <cstring>autoFitSenderMaxChars</cstring>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QSpinBox" name="autoFitSenderMaxChars">
+       <property name="toolTip">
+        <string>When a chat view auto-fits its columns (right-click → Auto-fit Column Widths), the sender column grows to the longest nick, but never past this many characters. Longer nicks fade out. 0 means no limit.</string>
+       </property>
+       <property name="specialValueText">
+        <string>No limit</string>
+       </property>
+       <property name="suffix">
+        <string> characters</string>
+       </property>
+       <property name="minimum">
+        <number>0</number>
+       </property>
+       <property name="maximum">
+        <number>100</number>
+       </property>
+       <property name="value">
+        <number>16</number>
+       </property>
+       <property name="defaultValue" stdset="0">
+        <number>16</number>
+       </property>
+       <property name="settingsKey" stdset="0">
+        <string notr="true">AutoFitSenderMaxChars</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="senderMaxCharsSpacer">
+       <property name="orientation">
+        <enum>Qt::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>40</width>
+         <height>20</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+    </layout>
+   </item>
+   <item>
     <layout class="QHBoxLayout" name="horizontalLayout_2">
      <item>
       <widget class="QLabel" name="label">

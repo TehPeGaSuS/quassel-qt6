@@ -150,6 +150,7 @@ public slots:
     void layout(int start, int end, qreal width);
 
     void resetColumnWidths();
+    void setAutoFitColumns(bool enabled);
 
     void setMarkerLineVisible(bool visible = true);
     void setMarkerLine(MsgId msgId = MsgId());
@@ -214,6 +215,8 @@ private slots:
      */
     void timestampFormatStringChanged();
 
+    void autoFitSenderMaxCharsChanged();
+
     /**
      * Updates the status of whether or not the timestamp format string contains brackets
      *
@@ -229,6 +232,12 @@ private slots:
 
 private:
     void setHandleXLimits();
+    //! Grows the remembered widest timestamp/sender with the given lines
+    void measureColumns(int start, int end);
+    //! Re-measures every line from scratch (e.g. after a format change)
+    void remeasureColumns();
+    //! Moves the column handles to fit the remembered widths
+    void applyAutoFitColumns();
     void updateSelection(const QPointF& pos);
 
     ChatView* _chatView;
@@ -252,6 +261,11 @@ private:
     ColumnHandleItem *_firstColHandle, *_secondColHandle;
     qreal _firstColHandlePos, _secondColHandlePos;
     int _defaultFirstColHandlePos, _defaultSecondColHandlePos;
+    bool _autoFitColumns;
+    bool _applyingAutoFit{false};
+    qreal _autoTimestampWidth{0};
+    qreal _autoSenderWidth{0};
+    int _autoFitSenderMaxChars{16};
     CutoffMode _cutoffMode;
     /// Whether to re-add hidden brackets around sender for all message types
     bool _alwaysBracketSender;

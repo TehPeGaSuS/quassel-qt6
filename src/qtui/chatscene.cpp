@@ -22,7 +22,10 @@
 
 #include <utility>
 
+#include <cmath>
+
 #include <QApplication>
+#include <QTimer>
 #include <QClipboard>
 #include <QDesktopServices>
 #include <QDrag>
@@ -94,6 +97,7 @@ ChatScene::ChatScene(QAbstractItemModel* model, QString idString, qreal width, C
     ChatViewSettings viewSettings(this);
     _firstColHandlePos = viewSettings.value("FirstColumnHandlePos", _defaultFirstColHandlePos).toInt();
     _secondColHandlePos = viewSettings.value("SecondColumnHandlePos", _defaultSecondColHandlePos).toInt();
+    _autoFitColumns = viewSettings.value("AutoFitColumns", defaultSettings.value("AutoFitColumns", true)).toBool();
 
     _firstColHandle = new ColumnHandleItem(QtUi::style()->firstColumnSeparator());
     addItem(_firstColHandle);
@@ -135,6 +139,9 @@ ChatScene::ChatScene(QAbstractItemModel* model, QString idString, qreal width, C
     defaultSettings.notify("TimestampFormat", this, &ChatScene::timestampFormatStringChanged);
     updateTimestampHasBrackets();
 
+    _autoFitSenderMaxChars = defaultSettings.value("AutoFitSenderMaxChars", 16).toInt();
+    defaultSettings.notify("AutoFitSenderMaxChars", this, &ChatScene::autoFitSenderMaxCharsChanged);
+
     _clickTimer.setInterval(QApplication::doubleClickInterval());
     _clickTimer.setSingleShot(true);
     connect(&_clickTimer, &QTimer::timeout, this, &ChatScene::clickTimeout);
@@ -155,6 +162,63 @@ ColumnHandleItem* ChatScene::firstColumnHandle() const
 ColumnHandleItem* ChatScene::secondColumnHandle() const
 {
     return _secondColHandle;
+}
+
+void ChatScene::setAutoFitColumns(bool enabled)
+{
+    _autoFitColumns = enabled;
+    ChatViewSettings viewSettings(this);
+    viewSettings.setValue("AutoFitColumns", enabled);
+    ChatViewSettings defaultSettings;
+    defaultSettings.setValue("AutoFitColumns", enabled);
+    if (enabled)
+        remeasureColumns();
+}
+
+void ChatScene::measureColumns(int start, int end)
+{
+    for (int i = start; i <= end && i < _lines.count(); i++) {
+        ChatLine* line = _lines.at(i);
+        _autoTimestampWidth = qMax(_autoTimestampWidth, line->timestampItem()->naturalWidth());
+        _autoSenderWidth = qMax(_autoSenderWidth, line->senderItem()->naturalWidth(_autoFitSenderMaxChars));
+    }
+}
+
+void ChatScene::remeasureColumns()
+{
+    _autoTimestampWidth = 0;
+    _autoSenderWidth = 0;
+    measureColumns(0, _lines.count() - 1);
+    applyAutoFitColumns();
+}
+
+void ChatScene::applyAutoFitColumns()
+{
+    if (!_autoFitColumns || _lines.isEmpty())
+        return;
+
+    const qreal padding = 4;
+
+    qreal firstPos = std::ceil(_autoTimestampWidth + padding + _firstColHandle->width() / 2);
+    qreal senderWidth = _autoSenderWidth;
+    qreal secondPos = std::ceil(firstPos + _firstColHandle->width() / 2 + senderWidth + padding + _secondColHandle->width() / 2);
+    // Leave room for the contents column
+    secondPos = qMin(secondPos, _sceneRect.width() - minContentsWidth);
+    firstPos = qMin(firstPos, secondPos - _secondColHandle->width());
+    if (firstPos == _firstColHandlePos && secondPos == _secondColHandlePos)
+        return;
+
+    _applyingAutoFit = true;
+    // Move in an order that never lets the first handle pass the second
+    if (secondPos >= _secondColHandlePos) {
+        _secondColHandle->setXPos(secondPos);
+        _firstColHandle->setXPos(firstPos);
+    }
+    else {
+        _firstColHandle->setXPos(firstPos);
+        _secondColHandle->setXPos(secondPos);
+    }
+    _applyingAutoFit = false;
 }
 
 void ChatScene::resetColumnWidths()
@@ -376,6 +440,9 @@ void ChatScene::rowsInserted(const QModelIndex& index, int start, int end)
         _lines[i]->setRow(i);
     }
 
+    if (_autoFitColumns)
+        measureColumns(start, end);
+
     // update selection
     if (_selectionStart >= 0) {
         int offset = end - start + 1;
@@ -441,6 +508,9 @@ void ChatScene::rowsInserted(const QModelIndex& index, int start, int end)
     // now move the marker line if necessary. we don't need to do anything if we appended lines though...
     if (!_markerLineValid)
         setMarkerLine();
+
+    if (_autoFitColumns)
+        applyAutoFitColumns();
 }
 
 void ChatScene::rowsAboutToBeRemoved(const QModelIndex& parent, int start, int end)
@@ -606,6 +676,10 @@ void ChatScene::firstHandlePositionChanged(qreal xpos)
     if (_firstColHandlePos == xpos)
         return;
 
+    // A drag by hand means the user wants this width: stop auto-fitting this view
+    if (!_applyingAutoFit && _autoFitColumns)
+        setAutoFitColumns(false);
+
     _firstColHandlePos = xpos >= 0 ? xpos : 0;
     ChatViewSettings viewSettings(this);
     viewSettings.setValue("FirstColumnHandlePos", _firstColHandlePos);
@@ -640,6 +714,9 @@ void ChatScene::secondHandlePositionChanged(qreal xpos)
 {
     if (_secondColHandlePos == xpos)
         return;
+
+    if (!_applyingAutoFit && _autoFitColumns)
+        setAutoFitColumns(false);
 
     _secondColHandlePos = xpos;
     ChatViewSettings viewSettings(this);
@@ -815,6 +892,11 @@ void ChatScene::contextMenuEvent(QGraphicsSceneContextMenuEvent* event)
     if ((_firstColHandlePos != _defaultFirstColHandlePos) || (_secondColHandlePos != _defaultSecondColHandlePos)
         || (_firstColHandlePos <= 10) || (_secondColHandlePos - _firstColHandlePos <= 10))
         menu.addAction(new Action(tr("Reset Column Widths"), &menu, this, &ChatScene::resetColumnWidths));
+
+    QAction* autoFitAction = menu.addAction(tr("Auto-fit Column Widths"));
+    autoFitAction->setCheckable(true);
+    autoFitAction->setChecked(_autoFitColumns);
+    connect(autoFitAction, &QAction::toggled, this, &ChatScene::setAutoFitColumns);
 
     menu.exec(event->screenPos());
 }
@@ -1294,6 +1376,8 @@ void ChatScene::showSenderBracketsChanged()
 {
     ChatViewSettings settings;
     _showSenderBrackets = settings.showSenderBrackets();
+    if (_autoFitColumns)
+        QTimer::singleShot(0, this, &ChatScene::remeasureColumns);
 }
 
 void ChatScene::useCustomTimestampFormatChanged()
@@ -1301,6 +1385,8 @@ void ChatScene::useCustomTimestampFormatChanged()
     ChatViewSettings settings;
     _useCustomTimestampFormat = settings.useCustomTimestampFormat();
     updateTimestampHasBrackets();
+    if (_autoFitColumns)
+        QTimer::singleShot(0, this, &ChatScene::remeasureColumns);
 }
 
 void ChatScene::timestampFormatStringChanged()
@@ -1308,6 +1394,16 @@ void ChatScene::timestampFormatStringChanged()
     ChatViewSettings settings;
     _timestampFormatString = settings.timestampFormatString();
     updateTimestampHasBrackets();
+    if (_autoFitColumns)
+        QTimer::singleShot(0, this, &ChatScene::remeasureColumns);
+}
+
+void ChatScene::autoFitSenderMaxCharsChanged()
+{
+    ChatViewSettings settings;
+    _autoFitSenderMaxChars = settings.value("AutoFitSenderMaxChars", 16).toInt();
+    if (_autoFitColumns)
+        remeasureColumns();
 }
 
 void ChatScene::updateTimestampHasBrackets()

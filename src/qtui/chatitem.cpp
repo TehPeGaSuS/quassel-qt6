@@ -126,6 +126,26 @@ QTextLayout* ChatItem::layout() const
     return _cachedLayout;
 }
 
+qreal ChatItem::naturalWidth(int maxChars) const
+{
+    QTextLayout layout;
+    initLayout(&layout);
+    if (layout.lineCount() < 1)
+        return 0;
+    QTextLine line = layout.lineAt(0);
+    const QString text = layout.text();
+    if (maxChars > 0) {
+        // Brackets around the sender don't count towards the limit
+        if (text.startsWith('<'))
+            maxChars++;
+        if (text.endsWith('>'))
+            maxChars++;
+        if (text.length() > maxChars)
+            return line.cursorToX(maxChars);
+    }
+    return line.naturalTextWidth();
+}
+
 void ChatItem::clearCache()
 {
     delete _cachedLayout;

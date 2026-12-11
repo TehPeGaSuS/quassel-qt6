@@ -57,6 +57,9 @@ public:
     // The boundingRect() is relative to the parent ChatLine
     inline QRectF boundingRect() const;
     inline qreal width() const;
+    //! Width the item's text needs on one line, measured without touching the layout cache
+    //! maxChars > 0 caps the measured text at that many characters
+    qreal naturalWidth(int maxChars = 0) const;
     inline qreal height() const;
     inline QPointF pos() const;
     inline qreal x() const;
