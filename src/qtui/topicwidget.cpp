@@ -267,12 +267,34 @@ QString TopicWidget::sanitizeTopic(const QString& topic)
     // a stack overflow later
 
     QString result(topic);
-    for(int i = 0; i< result.length(); i++) {
-        QChar a = result.at(i);
-        if (a.isPrint())
+    for (int i = 0; i < result.length(); i++) {
+        const QChar c = result.at(i);
+        switch (c.unicode()) {
+        // IRC formatting codes: keep them, the label renders them as colours/styles
+        case 0x02:  // bold
+        case 0x03:  // colour
+        case 0x04:  // hex colour
+        case 0x0f:  // reset
+        case 0x11:  // monospace
+        case 0x16:  // reverse
+        case 0x1d:  // italic
+        case 0x1e:  // strikethrough
+        case 0x1f:  // underline
             continue;
-        else
-            result[i] = QChar('?');
+        // Line breaks of any kind become spaces
+        case '\n':
+        case '\r':
+        case 0x0b:
+        case 0x0c:
+        case 0x85:
+        case 0x2028:
+        case 0x2029:
+            result[i] = QChar(' ');
+            continue;
+        default:
+            if (!c.isPrint())
+                result[i] = QChar('?');
+        }
     }
 
     return result;
