@@ -365,6 +365,12 @@ void MainWin::setupActions()
     coll->addAction("ConfigureBufferViews", new Action(tr("&Configure Chat Lists..."), coll, this, &MainWin::onConfigureViewsTriggered));
 
     coll->addAction("ToggleSearchBar", new Action(icon::get("edit-find"), tr("Show &Search Bar"), coll, QKeySequence::Find))->setCheckable(true);
+    coll->addAction("MarkAllChatsRead", new Action(icon::get("mail-mark-read"), tr("Mark &All Chats as Read"), coll, this, []() {
+                        if (!Client::networkModel())
+                            return;
+                        for (BufferId bufferId : Client::networkModel()->allBufferIds())
+                            Client::instance()->markBufferAsRead(bufferId);
+                    }));
     coll->addAction("ShowAwayLog", new Action(tr("Show Away Log"), coll, this, &MainWin::showAwayLog));
     coll->addAction("ToggleMenuBar", new Action(icon::get("show-menu"), tr("Show &Menubar"), coll))->setCheckable(true);
     coll->addAction("ToggleStatusBar", new Action(tr("Show Status &Bar"), coll))->setCheckable(true);
@@ -604,6 +610,9 @@ void MainWin::setupMenus()
     _viewMenu->addAction(coll->action("ToggleMenuBar"));
     _viewMenu->addAction(coll->action("ToggleStatusBar"));
     _viewMenu->addAction(coll->action("ToggleSearchBar"));
+    _viewMenu->addSeparator();
+    _viewMenu->addAction(coll->action("MarkAllChatsRead"));
+    _viewMenu->addSeparator();
 
     coreAction = coll->action("ShowAwayLog");
     flagRemoteCoreOnly(coreAction);

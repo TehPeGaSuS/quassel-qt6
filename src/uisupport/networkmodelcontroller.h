@@ -53,6 +53,7 @@ public:
         NetworkDisconnectAllWithDropdown = 0x04,
         NetworkConnectAll = 0x05,
         NetworkDisconnectAll = 0x06,
+        NetworkMarkAllAsRead = 0x07,
 
         // Buffer actions
         BufferMask = 0xf0,
@@ -60,6 +61,7 @@ public:
         BufferPart = 0x20,
         BufferSwitchTo = 0x30,
         BufferRemove = 0x40,
+        BufferMarkAsRead = 0x50,
 
         // Hide actions
         HideMask = 0x0f00,

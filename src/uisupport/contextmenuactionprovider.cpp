@@ -43,6 +43,8 @@ ContextMenuActionProvider::ContextMenuActionProvider(QObject* parent)
     registerAction(BufferJoin, icon::get("irc-join-channel"), tr("Join"));
     registerAction(BufferPart, icon::get("irc-close-channel"), tr("Part"));
     registerAction(BufferRemove, tr("Delete Chat(s)..."));
+    registerAction(BufferMarkAsRead, icon::get("mail-mark-read"), tr("Mark as Read"));
+    registerAction(NetworkMarkAllAsRead, icon::get("mail-mark-read"), tr("Mark All Chats as Read"));
     registerAction(BufferSwitchTo, tr("Go to Chat"));
 
     registerAction(HideJoinPartQuit, tr("Joins/Parts/Quits"));
@@ -285,6 +287,8 @@ void ContextMenuActionProvider::addNetworkItemActions(QMenu* menu, const QModelI
     menu->addSeparator();
     addAction(ShowChannelList, menu, index, ActiveState);
     addAction(JoinChannel, menu, index, ActiveState);
+    menu->addSeparator();
+    addAction(NetworkMarkAllAsRead, menu, index);
 }
 
 void ContextMenuActionProvider::addBufferItemActions(QMenu* menu, const QModelIndex& index, bool isCustomBufferView)
@@ -292,6 +296,8 @@ void ContextMenuActionProvider::addBufferItemActions(QMenu* menu, const QModelIn
     const QVariant bufferInfoData = index.data(NetworkModel::BufferInfoRole);
     BufferInfo bufferInfo = bufferInfoData.value<BufferInfo>();
 
+    menu->addSeparator();
+    addAction(BufferMarkAsRead, menu, index);
     menu->addSeparator();
     switch (bufferInfo.type()) {
     case BufferInfo::ChannelBuffer:

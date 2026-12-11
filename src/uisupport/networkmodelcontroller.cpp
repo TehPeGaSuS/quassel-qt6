@@ -28,6 +28,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QSet>
 #include <QPushButton>
 
 #include "buffermodel.h"
@@ -246,6 +247,17 @@ void NetworkModelController::handleNetworkAction(ActionType type, QAction*)
     if (!indexList().count())
         return;
 
+    if (type == NetworkMarkAllAsRead) {
+        QSet<NetworkId> networks;
+        for (const QModelIndex& index : indexList())
+            networks << index.data(NetworkModel::NetworkIdRole).value<NetworkId>();
+        for (BufferId bufferId : Client::networkModel()->allBufferIds()) {
+            if (networks.contains(Client::networkModel()->networkId(bufferId)))
+                Client::instance()->markBufferAsRead(bufferId);
+        }
+        return;
+    }
+
     const Network* network = Client::network(indexList().at(0).data(NetworkModel::NetworkIdRole).value<NetworkId>());
     Q_CHECK_PTR(network);
     if (!network)
@@ -289,6 +301,9 @@ void NetworkModelController::handleBufferAction(ActionType type, QAction*)
             }
             case BufferSwitchTo:
                 Client::bufferModel()->switchToBuffer(bufferInfo.bufferId());
+                break;
+            case BufferMarkAsRead:
+                Client::instance()->markBufferAsRead(bufferInfo.bufferId());
                 break;
             default:
                 break;
