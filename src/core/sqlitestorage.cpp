@@ -749,13 +749,25 @@ NetworkId SqliteStorage::createNetwork(UserId user, const NetworkInfo& info)
         return networkId;
 }
 
+namespace {
+// Qt 6 binds a null QString as SQL NULL, but the codec columns are NOT NULL:
+// an unset codec ("Use Custom Encodings" off) must be stored as an empty string.
+QString notNullCodec(const QByteArray& codec)
+{
+    QString result = QString::fromLatin1(codec);
+    if (result.isNull())
+        result = QString("");
+    return result;
+}
+}  // namespace
+
 void SqliteStorage::bindNetworkInfo(QSqlQuery& query, const NetworkInfo& info)
 {
     query.bindValue(":networkname", info.networkName);
     query.bindValue(":identityid", info.identity.toInt());
-    query.bindValue(":encodingcodec", QString(info.codecForEncoding));
-    query.bindValue(":decodingcodec", QString(info.codecForDecoding));
-    query.bindValue(":servercodec", QString(info.codecForServer));
+    query.bindValue(":encodingcodec", notNullCodec(info.codecForEncoding));
+    query.bindValue(":decodingcodec", notNullCodec(info.codecForDecoding));
+    query.bindValue(":servercodec", notNullCodec(info.codecForServer));
     query.bindValue(":userandomserver", info.useRandomServer ? 1 : 0);
     query.bindValue(":perform", info.perform.join("\n"));
     query.bindValue(":useautoidentify", info.useAutoIdentify ? 1 : 0);
