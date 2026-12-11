@@ -563,6 +563,20 @@ void SenderChatItem::paint(QPainter* painter, const QStyleOptionGraphicsItem* op
         offset = qMax(layoutWidth - width(), (qreal)0);
 
     if (layoutWidth > width()) {
+        // Keep the brackets of "<nick>" visible: fade the nick before the bracket on the
+        // cut side, then draw that bracket on its own at the edge.
+        const QString text = layout()->text();
+        const QTextLine textLine = layout()->lineAt(0);
+        qreal bracketWidth = 0;
+        if (text.length() > 2 && text.startsWith('<') && text.endsWith('>')) {
+            if (offset < 0)
+                bracketWidth = textLine.cursorToX(1) - textLine.cursorToX(0);
+            else
+                bracketWidth = textLine.cursorToX(text.length()) - textLine.cursorToX(text.length() - 1);
+            if (bracketWidth < 0 || bracketWidth * 3 > width())
+                bracketWidth = 0;
+        }
+
         // Draw a nice gradient for longer items
         // Qt's text drawing with a gradient brush sucks, so we use compositing instead
         qreal dpr = widget->devicePixelRatioF();
@@ -574,23 +588,41 @@ void SenderChatItem::paint(QPainter* painter, const QStyleOptionGraphicsItem* op
         QPainter pixPainter(&pixmap);
         layout()->draw(&pixPainter, QPointF(qMax(offset, (qreal)0), 0), additionalFormats());
 
-        // Create alpha channel mask
+        // Create alpha channel mask; the area reserved for the bracket stays transparent
         QLinearGradient gradient;
         if (offset < 0) {
-            gradient.setStart(0, 0);
-            gradient.setFinalStop(12, 0);
+            gradient.setStart(bracketWidth, 0);
+            gradient.setFinalStop(bracketWidth + 12, 0);
             gradient.setColorAt(0, Qt::transparent);
             gradient.setColorAt(1, Qt::white);
         }
         else {
-            gradient.setStart(width() - 10, 0);
-            gradient.setFinalStop(width(), 0);
+            gradient.setStart(width() - bracketWidth - 10, 0);
+            gradient.setFinalStop(width() - bracketWidth, 0);
             gradient.setColorAt(0, Qt::white);
             gradient.setColorAt(1, Qt::transparent);
         }
         pixPainter.setCompositionMode(QPainter::CompositionMode_DestinationIn);  // gradient's alpha gets applied to the pixmap
         pixPainter.fillRect(pixmap.rect(), gradient);
+        pixPainter.end();
         painter->drawPixmap(pos(), pixmap);
+
+        if (bracketWidth > 0) {
+            // Shift the whole layout so the wanted bracket lands on the edge, and clip to it
+            const qreal overflow = layoutWidth - width();
+            QRectF bracketRect = boundingRect();
+            QPointF drawPos = pos();
+            if (offset < 0) {
+                bracketRect.setWidth(bracketWidth);
+                drawPos.rx() += overflow;
+            }
+            else {
+                bracketRect.setLeft(bracketRect.right() - bracketWidth);
+                drawPos.rx() += offset - overflow;
+            }
+            painter->setClipRect(bracketRect);
+            layout()->draw(painter, drawPos, additionalFormats());
+        }
     }
     else {
         layout()->draw(painter, pos(), additionalFormats(), boundingRect());
