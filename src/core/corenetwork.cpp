@@ -800,9 +800,12 @@ void CoreNetwork::onSocketDisconnected()
     // Reset disconnect expectations
     _disconnectExpected = false;
     if (_quitRequested || _shuttingDown) {
-        _quitRequested = false;
         setConnectionState(Network::Disconnected);
-        Core::setNetworkConnected(userId(), networkId(), false);
+        // Only a requested disconnect is remembered. A core shutdown must keep
+        // the network marked as connected, so it reconnects on the next start.
+        if (_quitRequested)
+            Core::setNetworkConnected(userId(), networkId(), false);
+        _quitRequested = false;
     }
     else if (_stsUpgradePort) {
         // Reconnect right away with TLS, even if auto-reconnect is off
