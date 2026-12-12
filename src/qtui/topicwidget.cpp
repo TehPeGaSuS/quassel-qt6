@@ -292,7 +292,9 @@ QString TopicWidget::sanitizeTopic(const QString& topic)
             result[i] = QChar(' ');
             continue;
         default:
-            if (!c.isPrint())
+            // Only replace control characters. Emoji and other non-BMP characters are
+            // surrogate pairs, whose halves aren't "printable" on their own.
+            if (c.category() == QChar::Other_Control)
                 result[i] = QChar('?');
         }
     }
