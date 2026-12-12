@@ -154,8 +154,6 @@ bool BufferSettings::isSyncedKey(const QString& key)
 void BufferSettings::setSynced(const QString& key, const QVariant& data)
 {
     setLocalValue(key, data);
-    qDebug() << "SyncedSettings: local set" << _idString << key << data << "applying" << applyingFromCore
-             << "group" << isSyncedGroup() << "object" << (Client::syncedSettings() != nullptr);
     if (applyingFromCore || !isSyncedGroup())
         return;
     if (SyncedSettings* synced = Client::syncedSettings())
@@ -181,10 +179,8 @@ void BufferSettings::uploadToCore(SyncedSettings* synced)
         for (const QString& key : syncedKeyNames()) {
             const QString syncedKey = QStringLiteral("Buffer/%1/%2").arg(id, key);
             const QVariant value = bs.localValue(key);
-            if (value.isValid() && !synced->contains(syncedKey)) {
-                qDebug() << "SyncedSettings: upload" << syncedKey << value;
+            if (value.isValid() && !synced->contains(syncedKey))
                 synced->requestSet(syncedKey, value);
-            }
         }
     }
 }
