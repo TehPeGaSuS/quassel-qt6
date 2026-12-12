@@ -1669,8 +1669,19 @@ void NetworkModel::highlightCountChanged(BufferId bufferId, int count)
     _bufferItem->addActivity(Message::Types{}, count > 0);
 }
 
+namespace {
+bool coreHasBufferMute()
+{
+    return Client::isCoreFeatureEnabled(Quassel::Feature::BufferMute) && Client::bufferSyncer();
+}
+}  // namespace
+
 bool NetworkModel::isBufferMuted(BufferId bufferId)
 {
+    // Stored in the core (synced to every client) when it supports it,
+    // otherwise only in this client's settings
+    if (coreHasBufferMute())
+        return Client::bufferSyncer()->isMuted(bufferId);
     return BufferSettings(bufferId).value("Muted", false).toBool();
 }
 
@@ -1678,7 +1689,18 @@ void NetworkModel::setBufferMuted(BufferId bufferId, bool muted)
 {
     if (isBufferMuted(bufferId) == muted)
         return;
+    if (coreHasBufferMute()) {
+        // The core syncs the change back, see bufferMutedChanged()
+        Client::bufferSyncer()->requestSetBufferMuted(bufferId, muted);
+        return;
+    }
     BufferSettings(bufferId).setValue("Muted", muted);
+    bufferMutedChanged(bufferId, muted);
+}
+
+void NetworkModel::bufferMutedChanged(BufferId bufferId, bool muted)
+{
+    Q_UNUSED(muted);
     BufferItem* item = findBufferItem(bufferId);
     if (item)
         emit item->dataChanged();

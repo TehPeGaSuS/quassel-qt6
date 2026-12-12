@@ -48,6 +48,11 @@ CoreBufferSyncer::CoreBufferSyncer(CoreSession* parent)
     , _coreSession(parent)
     , _purgeBuffers(false)
 {
+    // Muted buffers live in the user's core settings (user_setting table)
+    for (const QVariant& id : Core::getUserSetting(parent->user(), "MutedBuffers").toList())
+        setBufferMuted(BufferId(id.toInt()), true);
+    connect(this, &BufferSyncer::bufferRemoved, this, &CoreBufferSyncer::saveMutedBuffers);
+
     connect(
         parent->backgroundTaskHandler(),
         &BackgroundTaskHandler::onBufferDeleted,
@@ -228,4 +233,20 @@ void CoreBufferSyncer::setHighlightCount(BufferId buffer, int highlightCount)
 {
     BufferSyncer::setHighlightCount(buffer, highlightCount);
     dirtyHighlights << buffer;
+}
+
+void CoreBufferSyncer::requestSetBufferMuted(BufferId buffer, bool muted)
+{
+    if (isMuted(buffer) == muted)
+        return;
+    setBufferMuted(buffer, muted);
+    saveMutedBuffers();
+}
+
+void CoreBufferSyncer::saveMutedBuffers()
+{
+    QVariantList ids;
+    for (const QVariant& v : initMutedBuffers())
+        ids << v.value<BufferId>().toInt();
+    Core::setUserSetting(_coreSession->user(), "MutedBuffers", ids);
 }

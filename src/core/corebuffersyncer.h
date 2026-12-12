@@ -34,6 +34,7 @@ public:
 public slots:
     void requestSetLastSeenMsg(BufferId buffer, const MsgId& msgId) override;
     void requestSetMarkerLine(BufferId buffer, const MsgId& msgId) override;
+    void requestSetBufferMuted(BufferId buffer, bool muted) override;
 
     inline void requestRemoveBuffer(BufferId buffer) override { removeBuffer(buffer); }
     void removeBuffer(BufferId bufferId) override;
@@ -92,6 +93,9 @@ private slots:
 
 protected:
     void customEvent(QEvent* event) override;
+
+private slots:
+    void saveMutedBuffers();
 
 private:
     CoreSession* _coreSession;

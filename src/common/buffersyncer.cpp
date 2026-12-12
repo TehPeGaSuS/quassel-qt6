@@ -164,6 +164,21 @@ void BufferSyncer::initSetActivities(const QVariantList& list)
     }
 }
 
+QVariantList BufferSyncer::initMutedBuffers() const
+{
+    QVariantList list;
+    for (BufferId buffer : _mutedBuffers)
+        list << QVariant::fromValue(buffer);
+    return list;
+}
+
+void BufferSyncer::initSetMutedBuffers(const QVariantList& list)
+{
+    _mutedBuffers.clear();
+    for (const QVariant& v : list)
+        setBufferMuted(v.value<BufferId>(), true);
+}
+
 Message::Types BufferSyncer::activity(BufferId buffer) const
 {
     return _bufferActivities.value(buffer, Message::Types());
@@ -181,6 +196,7 @@ void BufferSyncer::removeBuffer(BufferId buffer)
         _bufferActivities.remove(buffer);
     if (_highlightCounts.contains(buffer))
         _highlightCounts.remove(buffer);
+    _mutedBuffers.remove(buffer);
     SYNC(ARG(buffer))
     emit bufferRemoved(buffer);
 }

@@ -144,6 +144,7 @@ public:
         SyncedCoreInfo,       ///< CoreInfo dynamically updated using signals
         LoadBacklogForwards,  ///< Allow loading backlog in ascending order, old to new
         SkipIrcCaps,          ///< Control what IRCv3 capabilities are skipped during negotiation
+        BufferMute,           ///< Muted buffers, stored in the core and synced to all clients
     };
     Q_ENUM(Feature)
 
