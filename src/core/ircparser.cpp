@@ -120,6 +120,30 @@ void IrcParser::processNetworkIncoming(NetworkDataEvent* e)
         qDebug() << "IRC net" << net->networkId() << "<<" << tags << prefix << cmd << params;
     }
 
+    // IRCv3 batches: only "chathistory" ones matter, their messages become backlog
+    if (cmd == "BATCH" && !params.isEmpty()) {
+        const QString ref = net->serverDecode(params.at(0));
+        if (ref.startsWith('+') && params.count() >= 2) {
+            const QString type = net->serverDecode(params.at(1));
+            if (type == "chathistory" || type == "draft/chathistory")
+                net->addHistoryBatch(ref.mid(1));
+        }
+        else if (ref.startsWith('-')) {
+            net->removeHistoryBatch(ref.mid(1));
+        }
+        return;
+    }
+    static const IrcTagKey batchTag{"batch"};
+    const bool fromHistory = tags.contains(batchTag) && net->isHistoryBatch(tags.value(batchTag));
+    if (fromHistory) {
+        // Only messages; no state changes, and never answer CTCP requests from history
+        if (cmd != "PRIVMSG" && cmd != "NOTICE")
+            return;
+        const QByteArray text = params.isEmpty() ? QByteArray() : params.last();
+        if (text.startsWith('\x01') && !text.startsWith("\x01" "ACTION"))
+            return;
+    }
+
     if (net->capEnabled(IrcCap::SERVER_TIME) && tags.contains(IrcTags::SERVER_TIME)) {
         QDateTime serverTime = QDateTime::fromString(tags[IrcTags::SERVER_TIME], Qt::ISODateWithMs).toUTC();
         if (serverTime.isValid()) {
@@ -483,6 +507,8 @@ void IrcParser::processNetworkIncoming(NetworkDataEvent* e)
     }
 
     for (Event* event : events) {
+        if (fromHistory)
+            event->setFlag(EventManager::Backlog);
         emit newEvent(event);
     }
 }

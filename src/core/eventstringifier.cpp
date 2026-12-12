@@ -58,6 +58,8 @@ MessageEvent* EventStringifier::createMessageEvent(NetworkEvent* event,
                                                    Message::Flags msgFlags)
 {
     MessageEvent* msgEvent = new MessageEvent(msgType, event->network(), std::move(msg), std::move(sender), std::move(target), msgFlags, event->timestamp());
+    if (event->testFlag(EventManager::Backlog))
+        msgEvent->setFlag(EventManager::Backlog);
     return msgEvent;
 }
 

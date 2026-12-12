@@ -69,6 +69,9 @@ void CtcpParser::displayMsg(NetworkEvent* event,
     if (event->testFlag(EventManager::Self)) {
         msgEvent->setFlag(EventManager::Self);
     }
+    if (event->testFlag(EventManager::Backlog)) {
+        msgEvent->setFlag(EventManager::Backlog);
+    }
     emit newEvent(msgEvent);
 }
 
@@ -242,6 +245,9 @@ void CtcpParser::parseSimple(IrcEventRawMessage* e,
             if (e->testFlag(EventManager::Self)) {
                 event->setFlag(EventManager::Self);
             }
+            if (e->testFlag(EventManager::Backlog)) {
+                event->setFlag(EventManager::Backlog);
+            }
             emit newEvent(event);
             CtcpEvent* flushEvent = new CtcpEvent(EventManager::CtcpEventFlush,
                                                   e->network(),
@@ -321,6 +327,9 @@ void CtcpParser::parseStandard(IrcEventRawMessage* e,
                                              uuid);
             if (e->testFlag(EventManager::Self)) {
                 event->setFlag(EventManager::Self);
+            }
+            if (e->testFlag(EventManager::Backlog)) {
+                event->setFlag(EventManager::Backlog);
             }
             ctcpEvents << event;
         }

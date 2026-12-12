@@ -440,6 +440,8 @@ void CoreSessionEventProcessor::processIrcEventJoin(IrcEvent* e)
         e->setFlag(EventManager::Self);
         // FIXME use event
         net->putRawLine(net->serverEncode("MODE " + channel));  // we want to know the modes of the channel we just joined, so we ask politely
+        // Fill the backlog gap since we were last in the channel (core restart, disconnect)
+        net->requestMissedHistory(channel, e->timestamp());
     }
 }
 

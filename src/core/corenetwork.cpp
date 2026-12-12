@@ -328,6 +328,7 @@ void CoreNetwork::connectToIrc(bool reconnecting)
     clearCaps();
     _capNegotiationActive = false;
     _capInitialNegotiationEnded = false;
+    _historyBatches.clear();
 
     // An STS upgrade reconnects to the same server, just with TLS
     const bool stsUpgrade = _stsUpgradePort != 0;
@@ -1951,4 +1952,32 @@ bool CoreNetwork::handleStsCapability()
     else
         setStsPolicy(host, _socket->peerPort(), QDateTime::currentSecsSinceEpoch() + duration);
     return false;
+}
+
+void CoreNetwork::requestMissedHistory(const QString& channel, const QDateTime& joinTime)
+{
+    if (!capEnabled(IrcCap::CHATHISTORY) || !capEnabled(IrcCap::BATCH) || !capEnabled(IrcCap::SERVER_TIME))
+        return;
+
+    // Only for channels we have backlog for, i.e. rejoins after a disconnect
+    const BufferInfo info = Core::bufferInfo(userId(), networkId(), BufferInfo::ChannelBuffer, channel, false);
+    if (!info.isValid())
+        return;
+    const std::vector<Message> last = Core::requestMsgs(userId(), info.bufferId(), -1, -1, 1);
+    if (last.empty())
+        return;
+
+    const QDateTime since = last.front().timestamp().toUTC().addMSecs(1);
+    const QDateTime until = joinTime.toUTC();
+    if (!since.isValid() || !until.isValid() || since >= until)
+        return;
+
+    // ISUPPORT CHATHISTORY=<max messages per request>, 0 = no limit
+    int limit = support("CHATHISTORY").toInt();
+    if (limit <= 0 || limit > 1000)
+        limit = 1000;
+
+    putRawLine(serverEncode(QStringLiteral("CHATHISTORY BETWEEN %1 timestamp=%2 timestamp=%3 %4")
+                                .arg(channel, since.toString(Qt::ISODateWithMs), until.toString(Qt::ISODateWithMs))
+                                .arg(limit)));
 }

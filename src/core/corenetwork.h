@@ -25,6 +25,7 @@
 
 #include <QSslError>
 #include <QSslSocket>
+#include <QSet>
 #include <QTimer>
 
 #ifdef HAVE_QCA2
@@ -231,6 +232,17 @@ public slots:
      * @returns true if the connection is being dropped to reconnect with TLS
      */
     bool handleStsCapability();
+
+    /**
+     * Asks the server (IRCv3 chathistory) for messages missed in a channel between
+     * the last stored message and our (re)join, to fill the backlog gap.
+     */
+    void requestMissedHistory(const QString& channel, const QDateTime& joinTime);
+
+    // Open "chathistory" batches; messages in them are stored as backlog
+    void addHistoryBatch(const QString& id) { _historyBatches.insert(id); }
+    void removeHistoryBatch(const QString& id) { _historyBatches.remove(id); }
+    bool isHistoryBatch(const QString& id) const { return _historyBatches.contains(id); }
 
     void connectToIrc(bool reconnecting = false);
     /**
@@ -558,6 +570,8 @@ private:
     // pending upgrade of a plaintext connection to TLS on the given port
     quint16 _stsPort{0};
     quint16 _stsUpgradePort{0};
+
+    QSet<QString> _historyBatches;
     Server configuredServer() const;
 
     QTimer _pingTimer;

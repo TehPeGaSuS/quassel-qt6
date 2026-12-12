@@ -366,7 +366,8 @@ void CoreSession::processMessageEvent(MessageEvent* event)
         event->target().isNull() ? "" : event->target(),
         event->text().isNull() ? "" : event->text(),
         event->sender().isNull() ? "" : event->sender(),
-        event->msgFlags()
+        // Messages from chathistory are backlog: clients don't notify for them
+        event->msgFlags() | (event->testFlag(EventManager::Backlog) ? Message::Backlog : Message::None)
     });
 }
 

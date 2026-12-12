@@ -152,6 +152,20 @@ namespace IrcCap {
     const QString STANDARD_REPLIES = "standard-replies";
 
     /**
+     * Message batches (needed to tell chathistory replies apart).
+     *
+     * https://ircv3.net/specs/extensions/batch
+     */
+    const QString BATCH = "batch";
+
+    /**
+     * Chat history, used to fill backlog gaps after the core was disconnected.
+     *
+     * https://ircv3.net/specs/extensions/chathistory
+     */
+    const QString CHATHISTORY = "draft/chathistory";
+
+    /**
      * Vendor-specific capabilities
      */
     namespace Vendor {
@@ -187,6 +201,8 @@ namespace IrcCap {
     const QStringList knownCaps = QStringList{ACCOUNT_NOTIFY,
                                               ACCOUNT_TAG,
                                               AWAY_NOTIFY,
+                                              BATCH,
+                                              CHATHISTORY,
                                               CAP_NOTIFY,
                                               CHGHOST,
                                               //ECHO_MESSAGE, // Postponed for message pending UI with batch + labeled-response
