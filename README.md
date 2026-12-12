@@ -3,6 +3,13 @@ Quassel IRC
 
 [![Quassel CI Build Status][ci-badge]][ci-status-page]
 
+> [!WARNING]
+> **This is an unofficial fork, and most of its changes were written with AI assistance (Claude).**
+> They are reviewed and tested by the maintainer on a daily-use setup, but not by the Quassel
+> developers. Don't report problems with this fork to upstream Quassel, and back up your
+> database before running this core against it. For the official project, see
+> [quassel/quassel](https://github.com/quassel/quassel).
+
 [Quassel IRC][web-home] is a modern, cross-platform, distributed IRC client,
 meaning that one (or multiple) client(s) can attach to and detach from a
 central core -- much like the popular combination of screen and a text-based
