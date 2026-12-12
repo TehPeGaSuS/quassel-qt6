@@ -688,12 +688,10 @@ SyncedSettings* Client::syncedSettings()
 
 void Client::onSyncedSettingsInitDone()
 {
-    // First time on this core: upload this client's existing filters, then the core's copy wins
-    // (the upload is asynchronous, so don't apply the still-empty core copy over it)
-    if (_syncedSettings->keys().isEmpty())
-        BufferSettings::uploadToCore(_syncedSettings);
-    else
-        BufferSettings::applyFromCore(_syncedSettings);
+    // Merge: values only this client has go up to the core, then the core's values are applied here.
+    // Where both have a value, the core's wins.
+    BufferSettings::uploadToCore(_syncedSettings);
+    BufferSettings::applyFromCore(_syncedSettings);
 }
 
 void Client::onSyncedSettingChanged(const QString& key, const QVariant& value)

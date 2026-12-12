@@ -177,28 +177,17 @@ void BufferSettings::uploadToCore(SyncedSettings* synced)
             continue;
         BufferSettings bs(id);
         for (const QString& key : syncedKeyNames()) {
+            const QString syncedKey = QStringLiteral("Buffer/%1/%2").arg(id, key);
             const QVariant value = bs.localValue(key);
-            if (value.isValid())
-                synced->requestSetValue(QStringLiteral("Buffer/%1/%2").arg(id, key), value);
+            if (value.isValid() && !synced->contains(syncedKey))
+                synced->requestSetValue(syncedKey, value);
         }
     }
 }
 
 void BufferSettings::applyFromCore(SyncedSettings* synced)
 {
-    // The core is authoritative: drop local filter keys the core doesn't have, then apply its values
-    BufferSettings root{RootTag{}};
-    applyingFromCore = true;
-    for (const QString& id : root.localChildGroups()) {
-        if (!isSyncedId(id))
-            continue;
-        BufferSettings bs(id);
-        for (const QString& key : syncedKeyNames()) {
-            if (!synced->contains(QStringLiteral("Buffer/%1/%2").arg(id, key)) && bs.localValue(key).isValid())
-                bs.removeLocalKey(key);
-        }
-    }
-    applyingFromCore = false;
+    // Local-only values were just uploaded (uploadToCore), so keep them; apply the core's values
     for (const QString& key : synced->keys())
         applySyncedValue(key, synced->value(key));
 }
