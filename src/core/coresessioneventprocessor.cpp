@@ -1340,6 +1340,12 @@ void CoreSessionEventProcessor::processWhoInformation(Network* net,
         // :kenny.chatspike.net 352 guest #test grawity broken.symlink *.chatspike.net grawity H@%+ :0 Mantas M.
         // See: http://ircv3.net/specs/extensions/multi-prefix-3.1.html
         QString uncheckedModes = awayStateAndModes;
+        // UnrealIRCd shows hidden IRC operators to other opers as "*!" in the WHO flags. That '!'
+        // isn't a channel prefix, but it clashes with the '!' prefix of Unreal's +Y channel mode.
+        // The oper marker comes right after '*'; channel prefixes only after that.
+        const int operIndex = uncheckedModes.indexOf('*');
+        if (operIndex >= 0 && uncheckedModes.mid(operIndex + 1, 1) == QLatin1String("!"))
+            uncheckedModes.remove(operIndex + 1, 1);
         QString validModes = QString();
         while (!uncheckedModes.isEmpty()) {
             // Mode found in 1 left-most character, add it to the list
