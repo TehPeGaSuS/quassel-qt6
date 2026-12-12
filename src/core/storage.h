@@ -490,6 +490,18 @@ public:
 
     /* Message handling */
 
+    //! Delete old backlog, one batch at a time (backlog retention)
+    /** Deletes messages older than \p olderThan, but always keeps the newest
+     *  \p keepMin messages of every buffer.
+     *  \param limit  Stop after deleting about this many messages
+     *  \return Number of messages deleted; 0 when there's nothing left to delete,
+     *          -1 on error
+     */
+    virtual int purgeBacklogBatch(const QDateTime& olderThan, int keepMin, int limit)
+    {
+        Q_UNUSED(olderThan) Q_UNUSED(keepMin) Q_UNUSED(limit) return 0;
+    }
+
     //! Store a Message in the storage backend and set its unique Id.
     /** \param msg  The message object to be stored
      *  \return true on success

@@ -232,6 +232,27 @@ void Core::init()
 
         connect(&_storageSyncTimer, &QTimer::timeout, this, &Core::syncStorage);
         _storageSyncTimer.start(10 * 60 * 1000);  // 10 minutes
+
+        // Backlog retention: option, or environment variable as a fallback
+        auto retentionOption = [](const QString& option, const char* env) {
+            QString value = Quassel::isOptionSet(option) ? Quassel::optionValue(option) : qEnvironmentVariable(env);
+            value = value.trimmed();
+            if (value.endsWith('d', Qt::CaseInsensitive))
+                value.chop(1);  // allow "180d"
+            return value;
+        };
+        _backlogRetentionDays = retentionOption("backlog-retention", "QUASSEL_BACKLOG_RETENTION").toInt();
+        const QString keepMin = retentionOption("backlog-keep-min", "QUASSEL_BACKLOG_KEEP_MIN");
+        if (!keepMin.isEmpty())
+            _backlogKeepMin = qMax(0, keepMin.toInt());
+        if (_backlogRetentionDays > 0) {
+            qInfo() << qPrintable(tr("Backlog retention: deleting messages older than %1 days, keeping at least %2 per chat")
+                                      .arg(_backlogRetentionDays)
+                                      .arg(_backlogKeepMin));
+            connect(&_backlogPurgeTimer, &QTimer::timeout, this, &Core::startBacklogPurge);
+            _backlogPurgeTimer.start(24 * 60 * 60 * 1000);                     // daily
+            QTimer::singleShot(5 * 60 * 1000, this, &Core::startBacklogPurge);  // and soon after startup
+        }
     }
 
     connect(&_server, &QTcpServer::newConnection, this, &Core::incomingConnection);
@@ -1246,3 +1267,28 @@ void Core::stdInEcho(bool on)
 }
 
 #endif /* Q_OS_WIN */
+
+void Core::startBacklogPurge()
+{
+    if (_backlogRetentionDays <= 0 || _backlogPurgeCutoff.isValid())
+        return;  // disabled, or a run is still going
+    _backlogPurgeCutoff = QDateTime::currentDateTimeUtc().addDays(-_backlogRetentionDays);
+    _backlogPurged = 0;
+    purgeBacklogStep();
+}
+
+void Core::purgeBacklogStep()
+{
+    // Small batches with pauses in between, so the database and clients stay responsive
+    const int deleted = _storage->purgeBacklogBatch(_backlogPurgeCutoff, _backlogKeepMin, 5000);
+    if (deleted > 0) {
+        _backlogPurged += deleted;
+        QTimer::singleShot(200, this, &Core::purgeBacklogStep);
+        return;
+    }
+    if (deleted < 0)
+        qWarning() << qPrintable(tr("Backlog retention: database error, will retry tomorrow"));
+    if (_backlogPurged > 0 || deleted < 0)
+        qInfo() << qPrintable(tr("Backlog retention: deleted %1 messages older than %2 days").arg(_backlogPurged).arg(_backlogRetentionDays));
+    _backlogPurgeCutoff = QDateTime();
+}

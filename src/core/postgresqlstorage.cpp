@@ -20,6 +20,8 @@
 
 #include "postgresqlstorage.h"
 
+#include <limits>
+
 #include <QByteArray>
 #include <QDataStream>
 #include <QSqlDriver>
@@ -2548,4 +2550,58 @@ bool PostgreSqlMigrationWriter::postProcess()
     if (!exec())
         return false;
     return true;
+}
+
+// Backlog retention: per buffer, delete messages older than the cutoff that
+// aren't among the buffer's newest keepMin messages.
+int PostgreSqlStorage::purgeBacklogBatch(const QDateTime& olderThan, int keepMin, int limit)
+{
+    QSqlDatabase db = logDb();
+    QList<int> buffers;
+    {
+        QSqlQuery q(db);
+        q.prepare(QStringLiteral("SELECT bufferid FROM buffer"));
+        safeExec(q);
+        if (!watchQuery(q))
+            return -1;
+        while (q.next())
+            buffers << q.value(0).toInt();
+    }
+
+    if (!beginTransaction(db))
+        return -1;
+    int deleted = 0;
+    for (int bufferId : buffers) {
+        qint64 below = std::numeric_limits<qint64>::max();
+        if (keepMin > 0) {
+            // messageid of the keepMin-th newest message; everything below it may go
+            QSqlQuery t(db);
+            t.prepare(QStringLiteral("SELECT messageid FROM backlog WHERE bufferid = :bufferid "
+                                     "ORDER BY messageid DESC LIMIT 1 OFFSET :offset"));
+            t.bindValue(":bufferid", bufferId);
+            t.bindValue(":offset", keepMin - 1);
+            safeExec(t);
+            if (!t.next())
+                continue;  // fewer than keepMin messages
+            below = t.value(0).toLongLong();
+        }
+        QSqlQuery d(db);
+        d.prepare(QStringLiteral("DELETE FROM backlog WHERE messageid IN ("
+                                 "SELECT messageid FROM backlog WHERE bufferid = :bufferid "
+                                 "AND time < :cutoff AND messageid < :below LIMIT :limit)"));
+        d.bindValue(":bufferid", bufferId);
+        d.bindValue(":cutoff", olderThan.toUTC());  // time column holds UTC
+        d.bindValue(":below", below);
+        d.bindValue(":limit", limit - deleted);
+        safeExec(d);
+        if (!watchQuery(d)) {
+            db.rollback();
+            return -1;
+        }
+        deleted += d.numRowsAffected();
+        if (deleted >= limit)
+            break;
+    }
+    db.commit();
+    return deleted;
 }

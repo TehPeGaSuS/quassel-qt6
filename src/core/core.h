@@ -728,6 +728,9 @@ protected:
     void customEvent(QEvent* event) override;
 
 private slots:
+    void startBacklogPurge();
+    void purgeBacklogStep();
+
     bool startListening();
     void stopListening(const QString& msg = QString());
     void incomingConnection();
@@ -793,6 +796,13 @@ private:
     QMap<UserId, QString> _authUserNames;
 
     QTimer _storageSyncTimer;
+
+    // Backlog retention (--backlog-retention / --backlog-keep-min)
+    QTimer _backlogPurgeTimer;
+    int _backlogRetentionDays{0};
+    int _backlogKeepMin{500};
+    QDateTime _backlogPurgeCutoff;
+    qint64 _backlogPurged{0};
 
     SslServer _server, _v6server;
 

@@ -347,6 +347,15 @@ void Quassel::setupCliParser()
             {"ident-listen", tr("The address(es) quasselcore will listen on for ident requests. Same format as --listen."), tr("<address>[,...]"), "::1,127.0.0.1"},
             {"oidentd", tr("Enable oidentd integration. In most cases you should also enable --strict-ident.")},
             {"oidentd-conffile", tr("Set path to oidentd configuration file."), tr("file")},
+            {"backlog-retention",
+             tr("Delete messages older than this many days, once a day (e.g. 180). Unset or 0 keeps everything. "
+                "Environment: QUASSEL_BACKLOG_RETENTION."),
+             tr("days")},
+            {"backlog-keep-min",
+             tr("With --backlog-retention, always keep at least this many of the newest messages in every chat. "
+                "Environment: QUASSEL_BACKLOG_KEEP_MIN."),
+             tr("count"),
+             "500"},
             {"proxy-cidr", tr("Set IP range from which proxy protocol definitions are allowed"), tr("<address>[,...]"), "::1,127.0.0.1"},
             {"require-ssl", tr("Require SSL for remote (non-loopback) client connections.")},
             {"ssl-cert", tr("Specify the path to the SSL certificate."), tr("path"), "configdir/quasselCert.pem"},
