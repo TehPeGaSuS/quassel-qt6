@@ -13,6 +13,57 @@ all major platforms, but it's free - as in beer and as in speech, since we
 distribute Quassel under [the GPL](https://www.gnu.org/licenses/gpl.html), and
 you are welcome to download and see for yourself!
 
+## About this fork
+This is a personal fork running Quassel on **Qt 6**. It's based on the Qt 6
+port from [PR #631](https://github.com/quassel/quassel/pull/631), plus these
+fixes and additions:
+
+* **Core:** saving a network with "Use Custom Encodings" off no longer fails
+  with an SQL error.
+* **Chat view:** timestamp and nick columns size themselves to fit (with an
+  optional nick length limit, *Settings → Interface → Chat View*); long nicks
+  keep their `<>` brackets when faded.
+* **Buffer list:** "Sort alphabetically" stays sorted; *Mark as Read* for
+  chats, networks and everything (*View → Mark All Chats as Read*).
+* **Topic bar** shows IRC colours and formatting again.
+* **Toolbars** show text labels (*View → Toolbars → Show Text Labels*).
+* No more crash when applying changes in *Settings → Chat Lists*.
+* Translations build with Qt 6.
+* 13 stylesheets based on [LoungeChat](https://github.com/TehPeGaSuS/loungechat)'s
+  themes (`quassel-*.qss`, see *Settings → Interface → Set stylesheet*; use
+  the *Fusion* widget style).
+
+## Building from source
+Dependencies on Debian/Ubuntu (tested on Ubuntu 26.04):
+
+```sh
+sudo apt install build-essential cmake ninja-build git \
+  qt6-base-dev qt6-tools-dev qt6-l10n-tools qt6-5compat-dev \
+  qt6-multimedia-dev qt6-svg-dev libqt6sql6-sqlite libqt6sql6-psql \
+  libqca-qt6-dev libqca-qt6-plugins libkf6sonnet-dev \
+  libldap-dev libboost-dev zlib1g-dev libssl-dev
+```
+
+`libqt6sql6-psql` is only needed for a core using PostgreSQL;
+`libkf6sonnet-dev` (spell checking) only for the client.
+
+Then:
+
+```sh
+git clone --recurse-submodules https://github.com/TehPeGaSuS/quassel-qt6.git
+cd quassel-qt6
+./build-client.sh [install-folder]   # client only
+./build-core.sh   [install-folder]   # core only
+```
+
+* The install folder defaults to `~/.local` (binaries in `~/.local/bin`).
+  `sudo` is used for the install step only when the folder isn't writable,
+  e.g. `/opt/quassel-qt6`.
+* The client script adds a menu entry, *Quassel IRC (Qt 6)*, that points at
+  the new binary, so it doesn't start a distro Qt 5 client by mistake.
+* The core script prints the command line and a systemd `ExecStart=` line.
+* To update: `git pull`, run the script again, and restart the core.
+
 ## Release notes
 You can find the current release notes on the [Quassel IRC homepage][web-home],
 as well as in this repository's [`ChangeLog`][repo-changelog].
