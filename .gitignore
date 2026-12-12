@@ -9,3 +9,5 @@ tags
 
 # Qt Creator configuration
 CMakeLists.txt.user*
+/core-build/
+/client-build/

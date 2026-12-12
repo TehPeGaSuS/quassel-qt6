@@ -9,9 +9,13 @@ cd "$(dirname "$0")"
 prefix="$(resolve_prefix "${1:-}")"
 sudo_cmd="$(need_sudo "$prefix")"
 
-configure_and_build build-client "$prefix" \
+configure_and_build client-build "$prefix" \
     -DWANT_QTCLIENT=ON -DWANT_CORE=OFF -DWITH_KDE=OFF
-$sudo_cmd cmake --install build-client
+$sudo_cmd cmake --install client-build
+
+if [ -d build-client ]; then
+    echo "Note: the old build folder build-client/ is no longer used and can be deleted (rm -rf build-client)."
+fi
 
 # Menu entry: the stock one says Exec=quasselclient, which may start a distro
 # (Qt 5) client from /usr/bin instead, and menus don't look in custom prefixes.

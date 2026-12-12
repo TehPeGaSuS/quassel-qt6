@@ -9,9 +9,13 @@ cd "$(dirname "$0")"
 prefix="$(resolve_prefix "${1:-}")"
 sudo_cmd="$(need_sudo "$prefix")"
 
-configure_and_build build-core "$prefix" \
+configure_and_build core-build "$prefix" \
     -DWANT_CORE=ON -DWANT_QTCLIENT=OFF
-$sudo_cmd cmake --install build-core
+$sudo_cmd cmake --install core-build
+
+if [ -d build-core ]; then
+    echo "Note: the old build folder build-core/ is no longer used and can be deleted (rm -rf build-core)."
+fi
 
 cat <<MSG
 
