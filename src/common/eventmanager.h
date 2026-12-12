@@ -110,6 +110,9 @@ public:
         IrcEventError,  /// ERROR message from server
         IrcEventSetname,     ///< Updated realname information
         IrcEventWallops,
+        IrcEventFail,        ///< IRCv3 standard reply: FAIL
+        IrcEventWarn,        ///< IRCv3 standard reply: WARN
+        IrcEventNote,        ///< IRCv3 standard reply: NOTE
         IrcEventRawPrivmsg,  ///< Undecoded privmsg (still needs CTCP parsing)
         IrcEventRawNotice,   ///< Undecoded notice (still needs CTCP parsing)
         IrcEventUnknown,     ///< Unknown non-numeric cmd

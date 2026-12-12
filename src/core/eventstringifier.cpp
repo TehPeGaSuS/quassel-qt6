@@ -431,6 +431,44 @@ void EventStringifier::processIrcEventWallops(IrcEvent* e)
     displayMsg(e, Message::Server, tr("[Operwall] %1: %2").arg(e->nick(), e->params().join(" ")));
 }
 
+/* IRCv3 standard replies: <FAIL|WARN|NOTE> <command> <code> [<context>...] :<description>
+ * https://ircv3.net/specs/extensions/standard-replies */
+void EventStringifier::displayStandardReply(IrcEvent* e, Message::Type type, const QString& label)
+{
+    if (!checkParamCount(e, 3))
+        return;
+
+    const QStringList& p = e->params();
+    const QString& command = p.at(0);
+    const QString& code = p.at(1);
+    const QString description = p.last();
+    const QStringList context = p.mid(2, p.count() - 3);
+
+    QString text = label;
+    if (command != QLatin1String("*"))
+        text += QStringLiteral(" (%1)").arg(command);
+    text += QStringLiteral(": ") + description;
+    if (!context.isEmpty())
+        text += QStringLiteral(" [%1]").arg(context.join(' '));
+    text += QStringLiteral(" {%1}").arg(code);
+    displayMsg(e, type, text);
+}
+
+void EventStringifier::processIrcEventFail(IrcEvent* e)
+{
+    displayStandardReply(e, Message::Error, tr("Failed"));
+}
+
+void EventStringifier::processIrcEventWarn(IrcEvent* e)
+{
+    displayStandardReply(e, Message::Server, tr("Warning"));
+}
+
+void EventStringifier::processIrcEventNote(IrcEvent* e)
+{
+    displayStandardReply(e, Message::Server, tr("Note"));
+}
+
 /* RPL_ISUPPORT */
 void EventStringifier::processIrcEvent005(IrcEvent* e)
 {

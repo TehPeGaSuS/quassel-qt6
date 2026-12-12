@@ -36,6 +36,9 @@ class EventStringifier : public BasicHandler
 {
     Q_OBJECT
 
+private:
+    void displayStandardReply(IrcEvent* e, Message::Type type, const QString& label);
+
 public:
     explicit EventStringifier(CoreSession* parent);
 
@@ -66,6 +69,9 @@ public:
     Q_INVOKABLE void processIrcEventTopic(IrcEvent* event);
     Q_INVOKABLE void processIrcEventError(IrcEvent* event);  /// ERROR message from server
     Q_INVOKABLE void processIrcEventWallops(IrcEvent* event);
+    Q_INVOKABLE void processIrcEventFail(IrcEvent* event);  /// IRCv3 standard replies
+    Q_INVOKABLE void processIrcEventWarn(IrcEvent* event);
+    Q_INVOKABLE void processIrcEventNote(IrcEvent* event);
 
     Q_INVOKABLE void processIrcEvent005(IrcEvent* event);  // RPL_ISUPPORT
     Q_INVOKABLE void processIrcEvent301(IrcEvent* event);  // RPL_AWAY
