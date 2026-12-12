@@ -1,0 +1,123 @@
+// Quassel theme "Lounge", generated from LoungeChat's "lounge" theme tokens.
+// Colours based on TheLounge's themes.
+// Works best with Settings > Interface > Widget style set to "Fusion".
+
+Palette {
+  window: #fbfcfd;
+  window-text: #1f2933;
+  base: #ffffff;
+  alternate-base: #f4f6f8;
+  text: #1f2933;
+  bright-text: #ffffff;
+  button: #f4f6f8;
+  button-text: #1f2933;
+  highlight: #303e4a;
+  highlighted-text: #ffffff;
+  link: #50a656;
+  link-visited: #50a656;
+  tooltip-base: #ffffff;
+  tooltip-text: #1f2933;
+  light: #cdd3da;
+  midlight: #e6e9ed;
+  mid: #fbfcfd;
+  dark: #ffffff;
+  shadow: #000000;
+  marker-line: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 #f29d94, stop: 0.1 transparent);
+  sender-color-self: #6b7684;
+  sender-color-00: #962c2c;
+  sender-color-01: #96542c;
+  sender-color-02: #967c2c;
+  sender-color-03: #89962c;
+  sender-color-04: #61962c;
+  sender-color-05: #39962c;
+  sender-color-06: #2c9646;
+  sender-color-07: #2c966e;
+  sender-color-08: #2c9696;
+  sender-color-09: #2c6e96;
+  sender-color-0a: #2c4696;
+  sender-color-0b: #392c96;
+  sender-color-0c: #612c96;
+  sender-color-0d: #892c96;
+  sender-color-0e: #962c7c;
+  sender-color-0f: #962c54;
+}
+
+ChatView { background: #ffffff; }
+ChatLine { foreground: #1f2933; allow-foreground-override: true; allow-background-override: true; }
+ChatLine[label="highlight"] { foreground: #1f2933; background: #efe8dc; allow-foreground-override: true; allow-background-override: false; }
+ChatLine[label="selected"] { foreground: #ffffff; background: #303e4a; allow-foreground-override: false; allow-background-override: false; }
+ChatLine[label="hovered"] { font-style: underline; }
+ChatLine::timestamp { foreground: #6b7684; }
+ChatLine::url { foreground: #50a656; allow-foreground-override: false; }
+ChatLine::sender { font-weight: bold; }
+ChatLine#plain { foreground: #1f2933; }
+ChatLine#notice { foreground: #f39c12; }
+ChatLine#action { foreground: #1f2933; font-style: italic; }
+ChatLine#nick { foreground: #6b7684; }
+ChatLine#mode { foreground: #6b7684; }
+ChatLine#join { foreground: #6b7684; }
+ChatLine#part { foreground: #6b7684; }
+ChatLine#quit { foreground: #6b7684; }
+ChatLine#kick { foreground: #6b7684; }
+ChatLine#kill { foreground: #6b7684; }
+ChatLine#topic { foreground: #6b7684; }
+ChatLine#invite { foreground: #6b7684; }
+ChatLine#netsplit-join { foreground: #6b7684; }
+ChatLine#netsplit-quit { foreground: #6b7684; }
+ChatLine#server { foreground: #6b7684; }
+ChatLine#info { foreground: #6b7684; }
+ChatLine#error { foreground: #e74c3c; }
+ChatLine#daychange { foreground: #73ae93; }
+
+ChatLine[fg-color="00"] { foreground: #ffffff; }
+ChatLine[bg-color="00"] { background: #ffffff; }
+ChatLine[fg-color="01"] { foreground: #000000; }
+ChatLine[bg-color="01"] { background: #000000; }
+ChatLine[fg-color="02"] { foreground: #001f3f; }
+ChatLine[bg-color="02"] { background: #001f3f; }
+ChatLine[fg-color="03"] { foreground: #1e8c2c; }
+ChatLine[bg-color="03"] { background: #2ecc40; }
+ChatLine[fg-color="04"] { foreground: #e0261b; }
+ChatLine[bg-color="04"] { background: #ff4136; }
+ChatLine[fg-color="05"] { foreground: #85144b; }
+ChatLine[bg-color="05"] { background: #85144b; }
+ChatLine[fg-color="06"] { foreground: #b10dc9; }
+ChatLine[bg-color="06"] { background: #b10dc9; }
+ChatLine[fg-color="07"] { foreground: #d96a0b; }
+ChatLine[bg-color="07"] { background: #ff851b; }
+ChatLine[fg-color="08"] { foreground: #b39a00; }
+ChatLine[bg-color="08"] { background: #ffdc00; }
+ChatLine[fg-color="09"] { foreground: #0a9f4b; }
+ChatLine[bg-color="09"] { background: #01ff70; }
+ChatLine[fg-color="0a"] { foreground: #1f8f8f; }
+ChatLine[bg-color="0a"] { background: #39cccc; }
+ChatLine[fg-color="0b"] { foreground: #2a8fc2; }
+ChatLine[bg-color="0b"] { background: #7fdbff; }
+ChatLine[fg-color="0c"] { foreground: #0074d9; }
+ChatLine[bg-color="0c"] { background: #0074d9; }
+ChatLine[fg-color="0d"] { foreground: #c4109b; }
+ChatLine[bg-color="0d"] { background: #f012be; }
+ChatLine[fg-color="0e"] { foreground: #777777; }
+ChatLine[bg-color="0e"] { background: #aaaaaa; }
+ChatLine[fg-color="0f"] { foreground: #aaaaaa; }
+ChatLine[bg-color="0f"] { background: #dddddd; }
+ChatLine[format="bold"] { font-weight: bold; }
+ChatLine[format="italic"] { font-style: italic; }
+ChatLine[format="underline"] { font-style: underline; }
+ChatLine[format="strikethrough"] { font-style: strikethrough; }
+
+BufferView { background: #415364; }
+ChatListItem { foreground: #b7c5d1; }
+ChatListItem[type="network"] { foreground: #84ce88; font-weight: bold; }
+ChatListItem[state="inactive"] { foreground: #8897a5; }
+ChatListItem[state="channel-event"] { foreground: #b7c5d1; }
+ChatListItem[state="unread-message"] { foreground: #ffffff; font-weight: bold; }
+ChatListItem[state="highlighted"] { foreground: #e74c3c; font-weight: bold; }
+
+NickView { background: #fbfcfd; }
+NickListItem[type="category"] { foreground: #50a656; }
+NickListItem[type="user"] { foreground: #1f2933; }
+NickListItem[type="user", state="away"] { foreground: #6b7684; }
+
+MultiLineEdit { background: #ffffff; color: #1f2933; }
+StyledLabel#topicLabel { background: #fbfcfd; }

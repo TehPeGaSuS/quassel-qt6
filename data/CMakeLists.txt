@@ -28,7 +28,7 @@ if (BUILD_GUI)
         )
     else()
         install(FILES networks.ini DESTINATION ${CMAKE_INSTALL_DATADIR}/quassel)
-        install(DIRECTORY stylesheets DESTINATION ${CMAKE_INSTALL_DATADIR}/quassel)
+        install(DIRECTORY stylesheets DESTINATION ${CMAKE_INSTALL_DATADIR}/quassel PATTERN "*.py" EXCLUDE)
     endif()
 
     if (NOT WIN32)
