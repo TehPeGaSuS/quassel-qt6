@@ -21,6 +21,11 @@ distribute Quassel under [the GPL](https://www.gnu.org/licenses/gpl.html), and
 you are welcome to download and see for yourself!
 
 ## About this fork
+Full documentation is in the [wiki](https://github.com/TehPeGaSuS/quassel-qt6/wiki): building,
+running the core, [core options](https://github.com/TehPeGaSuS/quassel-qt6/wiki/Core-Options),
+[admin tools](https://github.com/TehPeGaSuS/quassel-qt6/wiki/Admin-Tools) and every
+[difference from upstream](https://github.com/TehPeGaSuS/quassel-qt6/wiki/Differences-from-Upstream).
+
 This is a personal fork running Quassel on **Qt 6**. It's based on the Qt 6
 port from [PR #631](https://github.com/quassel/quassel/pull/631), plus these
 fixes and additions:
