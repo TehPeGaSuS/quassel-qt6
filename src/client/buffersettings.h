@@ -24,6 +24,8 @@
 #include "message.h"
 #include "types.h"
 
+class SyncedSettings;
+
 class CLIENT_EXPORT BufferSettings : public ClientSettings
 {
 public:
@@ -58,4 +60,19 @@ public:
     void setServerNoticesTarget(int target);
     int errorMsgsTarget() const;
     void setErrorMsgsTarget(int target);
+
+    // Settings stored in the core (Quassel::Feature::SyncedSettings): message filters and
+    // redirection targets of single chats and the defaults. Local settings mirror them.
+    static void uploadToCore(SyncedSettings* synced);
+    static void applyFromCore(SyncedSettings* synced);
+    static void applySyncedValue(const QString& syncedKey, const QVariant& value);
+
+private:
+    struct RootTag {};
+    explicit BufferSettings(RootTag);  //!< the "Buffer" group itself, to list the stored chats
+    QString _idString;
+    bool isSyncedGroup() const;
+    static bool isSyncedKey(const QString& key);
+    void setSynced(const QString& key, const QVariant& data);
+    void removeSynced(const QString& key);
 };

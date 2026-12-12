@@ -205,7 +205,7 @@ namespace IrcCap {
                                               CHATHISTORY,
                                               CAP_NOTIFY,
                                               CHGHOST,
-                                              //ECHO_MESSAGE, // Postponed for message pending UI with batch + labeled-response
+                                              ECHO_MESSAGE,  // own messages shown as the server accepted them (handling was already in place)
                                               EXTENDED_JOIN,
                                               INVITE_NOTIFY,
                                               MESSAGE_TAGS,

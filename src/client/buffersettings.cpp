@@ -20,12 +20,42 @@
 
 #include "buffersettings.h"
 
+#include "client.h"
+#include "syncedsettings.h"
+
+namespace {
+bool applyingFromCore = false;  // don't echo values that came from the core back to it
+
+const QStringList& syncedKeyNames()
+{
+    static const QStringList keys{"hasMessageTypeFilter", "MessageTypeFilter", "UserNoticesTarget",
+                                  "ServerNoticesTarget", "ErrorMsgsTarget"};
+    return keys;
+}
+
+bool isSyncedId(const QString& idString)
+{
+    // One chat ("42") or the defaults; multi-chat views ("1|2|3", "*") stay local
+    if (idString == QLatin1String("__default__"))
+        return true;
+    bool ok = false;
+    idString.toInt(&ok);
+    return ok;
+}
+}  // namespace
+
 BufferSettings::BufferSettings(BufferId bufferId)
     : ClientSettings(QString("Buffer/%1").arg(bufferId.toInt()))
+    , _idString(QString::number(bufferId.toInt()))
+{}
+
+BufferSettings::BufferSettings(RootTag)
+    : ClientSettings("Buffer")
 {}
 
 BufferSettings::BufferSettings(const QString& idString)
     : ClientSettings(QString("Buffer/%1").arg(idString))
+    , _idString(idString)
 {}
 
 void BufferSettings::setValue(const QString& key, const QVariant& data)
@@ -41,11 +71,11 @@ QVariant BufferSettings::value(const QString& key, const QVariant& def) const
 void BufferSettings::filterMessage(Message::Type msgType, bool filter)
 {
     if (!hasFilter())
-        setLocalValue("hasMessageTypeFilter", true);
+        setSynced("hasMessageTypeFilter", true);
     if (filter)
-        setLocalValue("MessageTypeFilter", localValue("MessageTypeFilter", 0).toInt() | msgType);
+        setSynced("MessageTypeFilter", localValue("MessageTypeFilter", 0).toInt() | msgType);
     else
-        setLocalValue("MessageTypeFilter", localValue("MessageTypeFilter", 0).toInt() & ~msgType);
+        setSynced("MessageTypeFilter", localValue("MessageTypeFilter", 0).toInt() & ~msgType);
 }
 
 bool BufferSettings::hasFilter() const
@@ -61,14 +91,14 @@ int BufferSettings::messageFilter() const
 void BufferSettings::setMessageFilter(int filter)
 {
     if (!hasFilter())
-        setLocalValue("hasMessageTypeFilter", true);
-    setLocalValue("MessageTypeFilter", filter);
+        setSynced("hasMessageTypeFilter", true);
+    setSynced("MessageTypeFilter", filter);
 }
 
 void BufferSettings::removeFilter()
 {
-    setLocalValue("hasMessageTypeFilter", false);
-    removeLocalKey("MessageTypeFilter");
+    setSynced("hasMessageTypeFilter", false);
+    removeSynced("MessageTypeFilter");
 }
 
 bool BufferSettings::showUserStateIcons() const
@@ -88,7 +118,7 @@ int BufferSettings::userNoticesTarget() const
 
 void BufferSettings::setUserNoticesTarget(int target)
 {
-    setLocalValue("UserNoticesTarget", target);
+    setSynced("UserNoticesTarget", target);
 }
 
 int BufferSettings::serverNoticesTarget() const
@@ -98,7 +128,7 @@ int BufferSettings::serverNoticesTarget() const
 
 void BufferSettings::setServerNoticesTarget(int target)
 {
-    setLocalValue("ServerNoticesTarget", target);
+    setSynced("ServerNoticesTarget", target);
 }
 
 int BufferSettings::errorMsgsTarget() const
@@ -108,5 +138,85 @@ int BufferSettings::errorMsgsTarget() const
 
 void BufferSettings::setErrorMsgsTarget(int target)
 {
-    setLocalValue("ErrorMsgsTarget", target);
+    setSynced("ErrorMsgsTarget", target);
+}
+
+bool BufferSettings::isSyncedGroup() const
+{
+    return isSyncedId(_idString);
+}
+
+bool BufferSettings::isSyncedKey(const QString& key)
+{
+    return syncedKeyNames().contains(key);
+}
+
+void BufferSettings::setSynced(const QString& key, const QVariant& data)
+{
+    setLocalValue(key, data);
+    if (applyingFromCore || !isSyncedGroup())
+        return;
+    if (SyncedSettings* synced = Client::syncedSettings())
+        synced->requestSetValue(QStringLiteral("Buffer/%1/%2").arg(_idString, key), data);
+}
+
+void BufferSettings::removeSynced(const QString& key)
+{
+    removeLocalKey(key);
+    if (applyingFromCore || !isSyncedGroup())
+        return;
+    if (SyncedSettings* synced = Client::syncedSettings())
+        synced->requestSetValue(QStringLiteral("Buffer/%1/%2").arg(_idString, key), QVariant());
+}
+
+void BufferSettings::uploadToCore(SyncedSettings* synced)
+{
+    BufferSettings root{RootTag{}};
+    for (const QString& id : root.localChildGroups()) {
+        if (!isSyncedId(id))
+            continue;
+        BufferSettings bs(id);
+        for (const QString& key : syncedKeyNames()) {
+            const QVariant value = bs.localValue(key);
+            if (value.isValid())
+                synced->requestSetValue(QStringLiteral("Buffer/%1/%2").arg(id, key), value);
+        }
+    }
+}
+
+void BufferSettings::applyFromCore(SyncedSettings* synced)
+{
+    // The core is authoritative: drop local filter keys the core doesn't have, then apply its values
+    BufferSettings root{RootTag{}};
+    applyingFromCore = true;
+    for (const QString& id : root.localChildGroups()) {
+        if (!isSyncedId(id))
+            continue;
+        BufferSettings bs(id);
+        for (const QString& key : syncedKeyNames()) {
+            if (!synced->contains(QStringLiteral("Buffer/%1/%2").arg(id, key)) && bs.localValue(key).isValid())
+                bs.removeLocalKey(key);
+        }
+    }
+    applyingFromCore = false;
+    for (const QString& key : synced->keys())
+        applySyncedValue(key, synced->value(key));
+}
+
+void BufferSettings::applySyncedValue(const QString& syncedKey, const QVariant& value)
+{
+    // "Buffer/<id>/<key>"
+    const QStringList parts = syncedKey.split('/');
+    if (parts.size() != 3 || parts.at(0) != QLatin1String("Buffer") || !isSyncedId(parts.at(1)) || !isSyncedKey(parts.at(2)))
+        return;
+    BufferSettings bs(parts.at(1));
+    applyingFromCore = true;
+    if (value.isValid()) {
+        if (bs.localValue(parts.at(2)) != value)
+            bs.setLocalValue(parts.at(2), value);
+    }
+    else if (bs.localValue(parts.at(2)).isValid()) {
+        bs.removeLocalKey(parts.at(2));
+    }
+    applyingFromCore = false;
 }

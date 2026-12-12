@@ -49,6 +49,7 @@ class AbstractUiMsg;
 class NetworkModel;
 class BufferModel;
 class BufferSyncer;
+class SyncedSettings;
 class BufferViewOverlay;
 class ClientAliasManager;
 class ClientBacklogManager;
@@ -134,6 +135,8 @@ public:
     static inline TransferModel* transferModel() { return instance()->_transferModel; }
 
     static inline BufferSyncer* bufferSyncer() { return instance()->_bufferSyncer; }
+    //! Settings stored in the core; nullptr if the core doesn't support them (or not synced yet)
+    static SyncedSettings* syncedSettings();
 
     static inline CoreAccountModel* coreAccountModel() { return instance()->_coreAccountModel; }
     static inline CoreConnection* coreConnection() { return instance()->_coreConnection; }
@@ -273,6 +276,8 @@ public slots:
     void onExitRequested(int exitCode, const QString& reason);
 
 private slots:
+    void onSyncedSettingsInitDone();
+    void onSyncedSettingChanged(const QString& key, const QVariant& value);
     void setSyncedToCore();
     void setDisconnectedFromCore();
     void connectionStateChanged(CoreConnection::ConnectionState);
@@ -313,6 +318,7 @@ private:
     NetworkModel* _networkModel{nullptr};
     BufferModel* _bufferModel{nullptr};
     BufferSyncer* _bufferSyncer{nullptr};
+    SyncedSettings* _syncedSettings{nullptr};
     ClientAliasManager* _aliasManager{nullptr};
     ClientBacklogManager* _backlogManager{nullptr};
     ClientBufferViewManager* _bufferViewManager{nullptr};

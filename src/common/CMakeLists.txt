@@ -8,6 +8,7 @@ target_sources(${TARGET} PRIVATE
     basichandler.cpp
     bufferinfo.cpp
     buffersyncer.cpp
+    syncedsettings.cpp
     bufferviewconfig.cpp
     bufferviewmanager.cpp
     compressor.cpp

@@ -880,6 +880,7 @@ void CoreNetwork::networkInitialized()
     }
 
     sendPerform();
+    syncMonitorList();
 
     _sendPings = true;
 
@@ -2119,4 +2120,106 @@ bool CoreNetwork::retrySaslWithPlain()
                                        tr("SASL SCRAM-SHA-256 login failed, trying PLAIN...")));
     putRawLine(serverEncode("AUTHENTICATE PLAIN"));
     return true;
+}
+
+// ---- MONITOR ----
+
+void CoreNetwork::sendMonitor(char op, const QStringList& nicks)
+{
+    // Keep lines short: "MONITOR + a,b,c" in chunks
+    QStringList chunk;
+    int length = 0;
+    auto flush = [&]() {
+        if (!chunk.isEmpty())
+            putRawLine(serverEncode(QStringLiteral("MONITOR %1 %2").arg(QChar::fromLatin1(op), chunk.join(','))));
+        chunk.clear();
+        length = 0;
+    };
+    for (const QString& nick : nicks) {
+        if (length + nick.size() + 1 > 400)
+            flush();
+        chunk << nick;
+        length += nick.size() + 1;
+    }
+    flush();
+}
+
+void CoreNetwork::syncMonitorList()
+{
+    _monitored.clear();
+    _monitorSeen.clear();
+    if (!supports("MONITOR"))
+        return;
+    const int limit = support("MONITOR").toInt();  // empty or 0: no limit
+    QStringList nicks;
+    for (const BufferInfo& info : Core::requestBuffers(userId())) {
+        if (info.networkId() != networkId() || info.type() != BufferInfo::QueryBuffer)
+            continue;
+        const QString nick = info.bufferName();
+        if (nick.isEmpty() || isChannelName(nick) || _monitored.contains(nick.toLower()))
+            continue;
+        if (limit > 0 && _monitored.size() >= limit)
+            break;
+        _monitored.insert(nick.toLower());
+        nicks << nick;
+    }
+    putRawLine(serverEncode(QStringLiteral("MONITOR C")));
+    sendMonitor('+', nicks);
+}
+
+void CoreNetwork::monitorAdd(const QString& nick)
+{
+    if (!isConnected() || !supports("MONITOR") || nick.isEmpty() || isChannelName(nick) || isMyNick(nick))
+        return;
+    if (_monitored.contains(nick.toLower()))
+        return;
+    const int limit = support("MONITOR").toInt();
+    if (limit > 0 && _monitored.size() >= limit)
+        return;
+    _monitored.insert(nick.toLower());
+    sendMonitor('+', {nick});
+}
+
+void CoreNetwork::monitorRemove(const QString& nick)
+{
+    if (!_monitored.remove(nick.toLower()))
+        return;
+    _monitorSeen.remove(nick.toLower());
+    if (isConnected())
+        sendMonitor('-', {nick});
+}
+
+void CoreNetwork::handleMonitorStatus(const QStringList& targets, bool online)
+{
+    for (const QString& target : targets) {
+        const QString nick = nickFromMask(target);
+        if (nick.isEmpty() || isMyNick(nick))
+            continue;
+        const bool firstReport = !_monitorSeen.contains(nick.toLower());
+        _monitorSeen.insert(nick.toLower());
+
+        IrcUser* user = ircUser(nick);
+        bool changed = false;
+        if (online) {
+            if (!user) {
+                newIrcUser(target);  // nick!user@host: the query shows them as online
+                changed = true;
+            }
+        }
+        else if (user && user->channels().isEmpty()) {
+            user->quit();
+            changed = true;
+        }
+        // The first report after connecting only sets the state; later ones are news
+        if (!firstReport && changed) {
+            showMessage(NetworkInternalMessage(Message::Server, BufferInfo::QueryBuffer, nick,
+                                               online ? tr("%1 is now online").arg(nick) : tr("%1 is now offline").arg(nick)));
+        }
+    }
+}
+
+void CoreNetwork::handleMonitorListFull(const QStringList& nicks)
+{
+    for (const QString& nick : nicks)
+        _monitored.remove(nick.toLower());
 }

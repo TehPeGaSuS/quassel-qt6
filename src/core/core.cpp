@@ -201,6 +201,11 @@ void Core::init()
             throw ExitException{success ? EXIT_SUCCESS : EXIT_FAILURE};
         }
 
+        // Admin command line tools (see coreadmin.cpp); they read the retention options too
+        const int adminResult = runAdminCommand();
+        if (adminResult >= 0)
+            throw ExitException{adminResult};
+
         _strictIdentEnabled = Quassel::isOptionSet("strict-ident");
         if (_strictIdentEnabled) {
             cacheSysIdent();

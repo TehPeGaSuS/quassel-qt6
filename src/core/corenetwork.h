@@ -492,6 +492,21 @@ private slots:
     void networkInitialized();
 
     void sendPerform();
+
+public:
+    // MONITOR (ISUPPORT MONITOR=<limit>): online/offline status of query partners
+    void monitorAdd(const QString& nick);
+    void monitorRemove(const QString& nick);
+    void handleMonitorStatus(const QStringList& targets, bool online);
+    void handleMonitorListFull(const QStringList& nicks);
+
+private:
+    void syncMonitorList();
+    void sendMonitor(char op, const QStringList& nicks);
+    QSet<QString> _monitored;     // lower-case nicks sent with MONITOR +
+    QSet<QString> _monitorSeen;   // nicks the server has reported at least once
+
+private slots:
     void restoreUserModes();
     void doAutoReconnect();
     void sendPing();

@@ -94,6 +94,9 @@ public:
     Q_INVOKABLE void processIrcEvent352(IrcEvent* event);         // RPL_WHOREPLY
     Q_INVOKABLE void processIrcEvent353(IrcEvent* event);         // RPL_NAMREPLY
     Q_INVOKABLE void processIrcEvent354(IrcEvent* event);         // RPL_WHOSPCRPL
+    Q_INVOKABLE void processIrcEvent730(IrcEvent* event);         // RPL_MONONLINE
+    Q_INVOKABLE void processIrcEvent731(IrcEvent* event);         // RPL_MONOFFLINE
+    Q_INVOKABLE void processIrcEvent734(IrcEvent* event);         // ERR_MONLISTFULL
     Q_INVOKABLE void processIrcEvent403(IrcEventNumeric* event);  // ERR_NOSUCHCHANNEL
     Q_INVOKABLE void processIrcEvent432(IrcEventNumeric* event);  // ERR_ERRONEUSNICKNAME
     Q_INVOKABLE void processIrcEvent433(IrcEventNumeric* event);  // ERR_NICKNAMEINUSE

@@ -2726,3 +2726,34 @@ int SqliteStorage::purgeOrphanSenders()
         return -1;
     return q.numRowsAffected();
 }
+
+std::vector<Storage::UserEntry> SqliteStorage::listUsers()
+{
+    std::vector<UserEntry> users;
+    QSqlQuery q(logDb());
+    q.prepare(QStringLiteral("SELECT userid, username, authenticator FROM quasseluser ORDER BY userid"));
+    lockForRead();
+    safeExec(q);
+    while (q.next())
+        users.push_back({UserId(q.value(0).toInt()), q.value(1).toString(), q.value(2).toString()});
+    unlock();
+    watchQuery(q);
+    return users;
+}
+
+std::vector<Storage::BufferStat> SqliteStorage::bufferStats()
+{
+    std::vector<BufferStat> stats;
+    QSqlQuery q(logDb());
+    q.prepare(QStringLiteral("SELECT b.userid, n.networkname, b.buffername, "
+                             "(SELECT COUNT(*) FROM backlog bl WHERE bl.bufferid = b.bufferid) "
+                             "FROM buffer b JOIN network n ON n.networkid = b.networkid "
+                             "ORDER BY b.userid, n.networkname, b.buffername"));
+    lockForRead();
+    safeExec(q);
+    while (q.next())
+        stats.push_back({UserId(q.value(0).toInt()), q.value(1).toString(), q.value(2).toString(), q.value(3).toLongLong()});
+    unlock();
+    watchQuery(q);
+    return stats;
+}

@@ -511,6 +511,25 @@ public:
     //! Deletes sender rows no message refers to any more; returns how many, -1 on error
     virtual int purgeOrphanSenders() { return 0; }
 
+    //! Admin tools: all users as (id, name, authenticator)
+    struct UserEntry
+    {
+        UserId id;
+        QString name;
+        QString authenticator;
+    };
+    virtual std::vector<UserEntry> listUsers() { return {}; }
+
+    //! Admin tools: message count of every chat
+    struct BufferStat
+    {
+        UserId user;
+        QString network;
+        QString buffer;
+        qint64 messages;
+    };
+    virtual std::vector<BufferStat> bufferStats() { return {}; }
+
     //! Store a Message in the storage backend and set its unique Id.
     /** \param msg  The message object to be stored
      *  \return true on success

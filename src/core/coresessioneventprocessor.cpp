@@ -1692,3 +1692,27 @@ void CoreSessionEventProcessor::handleCtcpVersion(CtcpEvent* e)
                              ? "unknown"
                              : tryFormatUnixEpoch(Quassel::buildInfo().commitDate, Qt::DateFormat::ISODate, true)));
 }
+
+/* RPL_MONONLINE - ":server 730 <me> :nick!user@host[,...]" */
+void CoreSessionEventProcessor::processIrcEvent730(IrcEvent* e)
+{
+    if (!checkParamCount(e, 1))
+        return;
+    coreNetwork(e)->handleMonitorStatus(e->params().last().split(',', Qt::SkipEmptyParts), true);
+}
+
+/* RPL_MONOFFLINE - ":server 731 <me> :nick[,...]" */
+void CoreSessionEventProcessor::processIrcEvent731(IrcEvent* e)
+{
+    if (!checkParamCount(e, 1))
+        return;
+    coreNetwork(e)->handleMonitorStatus(e->params().last().split(',', Qt::SkipEmptyParts), false);
+}
+
+/* ERR_MONLISTFULL - ":server 734 <me> <limit> <nicks> :Monitor list is full" */
+void CoreSessionEventProcessor::processIrcEvent734(IrcEvent* e)
+{
+    if (!checkParamCount(e, 2))
+        return;
+    coreNetwork(e)->handleMonitorListFull(e->params().at(1).split(',', Qt::SkipEmptyParts));
+}

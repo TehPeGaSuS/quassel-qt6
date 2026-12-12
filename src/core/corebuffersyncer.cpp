@@ -151,6 +151,10 @@ void CoreBufferSyncer::removeBuffer(BufferId bufferId)
             return;
         }
     }
+    if (bufferInfo.type() == BufferInfo::QueryBuffer) {
+        if (CoreNetwork* net = _coreSession->network(bufferInfo.networkId()))
+            net->monitorRemove(bufferInfo.bufferName());
+    }
     emit doRemoveBuffer(bufferId);
 }
 

@@ -733,6 +733,17 @@ private slots:
     void startBacklogPurge();
     void purgeBacklogStep();
 
+    //! Runs an admin command line option (--list-users etc.); returns the exit code, or -1 if none was given
+    int runAdminCommand();
+    int adminListUsers();
+    int adminListNetworks(const QString& username);
+    int adminDelUser(const QString& username);
+    int adminRenameUser(const QString& username, const QString& newName);
+    int adminSetUserPass(const QString& username);
+    int adminDbStats();
+    int adminPurgeNow();
+    int adminExportLogs(const QString& username, QString dir);
+
     bool startListening();
     void stopListening(const QString& msg = QString());
     void incomingConnection();

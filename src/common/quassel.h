@@ -145,6 +145,7 @@ public:
         LoadBacklogForwards,  ///< Allow loading backlog in ascending order, old to new
         SkipIrcCaps,          ///< Control what IRCv3 capabilities are skipped during negotiation
         BufferMute,           ///< Muted buffers, stored in the core and synced to all clients
+        SyncedSettings,       ///< Per-user settings (e.g. per-chat message filters) stored in the core
     };
     Q_ENUM(Feature)
 

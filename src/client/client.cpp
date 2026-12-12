@@ -27,8 +27,9 @@
 #include "abstractui.h"
 #include "bufferinfo.h"
 #include "buffermodel.h"
-#include "buffersettings.h"
 #include "buffersyncer.h"
+#include "buffersettings.h"
+#include "syncedsettings.h"
 #include "bufferviewconfig.h"
 #include "bufferviewoverlay.h"
 #include "clientaliasmanager.h"
@@ -339,6 +340,15 @@ void Client::setSyncedToCore()
     SignalProxy* p = signalProxy();
     p->synchronize(bufferSyncer());
 
+    // Settings stored in the core (per-chat filters etc.); local settings mirror them
+    if (isCoreFeatureEnabled(Quassel::Feature::SyncedSettings)) {
+        Q_ASSERT(!_syncedSettings);
+        _syncedSettings = new SyncedSettings(this);
+        connect(_syncedSettings, &SyncableObject::initDone, this, &Client::onSyncedSettingsInitDone);
+        connect(_syncedSettings, &SyncedSettings::valueChanged, this, &Client::onSyncedSettingChanged);
+        p->synchronize(_syncedSettings);
+    }
+
     // create a new BufferViewManager
     Q_ASSERT(!_bufferViewManager);
     _bufferViewManager = new ClientBufferViewManager(p, this);
@@ -456,6 +466,11 @@ void Client::setDisconnectedFromCore()
     if (_bufferSyncer) {
         _bufferSyncer->deleteLater();
         _bufferSyncer = nullptr;
+    }
+
+    if (_syncedSettings) {
+        _syncedSettings->deleteLater();
+        _syncedSettings = nullptr;
     }
 
     _coreInfo->reset();
@@ -663,4 +678,25 @@ void Client::corePasswordChanged(PeerPtr, bool success)
     if (success)
         coreAccountModel()->save();
     emit passwordChanged(success);
+}
+
+SyncedSettings* Client::syncedSettings()
+{
+    SyncedSettings* s = instance()->_syncedSettings;
+    return (s && s->isInitialized()) ? s : nullptr;
+}
+
+void Client::onSyncedSettingsInitDone()
+{
+    // First time on this core: upload this client's existing filters, then the core's copy wins
+    // (the upload is asynchronous, so don't apply the still-empty core copy over it)
+    if (_syncedSettings->keys().isEmpty())
+        BufferSettings::uploadToCore(_syncedSettings);
+    else
+        BufferSettings::applyFromCore(_syncedSettings);
+}
+
+void Client::onSyncedSettingChanged(const QString& key, const QVariant& value)
+{
+    BufferSettings::applySyncedValue(key, value);
 }

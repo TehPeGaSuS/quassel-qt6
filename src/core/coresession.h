@@ -41,6 +41,7 @@
 
 class CoreBacklogManager;
 class CoreBufferSyncer;
+class CoreSyncedSettings;
 class CoreBufferViewManager;
 class CoreDccConfig;
 class CoreIdentity;
@@ -217,6 +218,8 @@ private slots:
     void onNetworkDisconnected(NetworkId networkId);
 
 private:
+    //! MONITOR the other side of a query buffer (online/offline status)
+    void monitorQuery(const BufferInfo& bufferInfo);
     void processMessages();
 
     void loadSettings();
@@ -239,6 +242,7 @@ private:
     QSet<NetworkId> _networksPendingDisconnect;
 
     CoreBufferSyncer* _bufferSyncer;
+    CoreSyncedSettings* _syncedSettings;
     CoreBacklogManager* _backlogManager;
     CoreBufferViewManager* _bufferViewManager;
     CoreDccConfig* _dccConfig;

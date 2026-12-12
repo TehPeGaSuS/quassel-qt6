@@ -237,6 +237,17 @@ void EventStringifier::processIrcEventNumeric(IrcEventNumeric* e)
         break;
     }
 
+    // MONITOR replies: shown in the query as "nick is now online/offline" (see CoreNetwork)
+    case 730:  // RPL_MONONLINE
+    case 731:  // RPL_MONOFFLINE
+    case 732:  // RPL_MONLIST
+    case 733:  // RPL_ENDOFMONLIST
+        break;
+    case 734:  // ERR_MONLISTFULL  :server 734 <nick> <limit> <targets> :Monitor list is full.
+        if (e->params().count() >= 2)
+            displayMsg(e, Message::Error, tr("MONITOR list is full (limit %1), not watching: %2").arg(e->params().at(0), e->params().at(1)));
+        break;
+
     // Everything else will be marked in red, so we can add them somewhere.
     default:
         if (_whois) {
