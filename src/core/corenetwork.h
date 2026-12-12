@@ -226,6 +226,12 @@ public slots:
      */
     void shutdown();
 
+    /**
+     * Applies an "sts" capability value (IRCv3 STS) from CAP LS/NEW.
+     * @returns true if the connection is being dropped to reconnect with TLS
+     */
+    bool handleStsCapability();
+
     void connectToIrc(bool reconnecting = false);
     /**
      * Disconnect from the IRC server.
@@ -547,6 +553,12 @@ private:
 
     bool _previousConnectionAttemptFailed;
     int _lastUsedServerIndex;
+
+    // IRCv3 STS: TLS port forced on the current connection (0 = none), and a
+    // pending upgrade of a plaintext connection to TLS on the given port
+    quint16 _stsPort{0};
+    quint16 _stsUpgradePort{0};
+    Server configuredServer() const;
 
     QTimer _pingTimer;
     qint64 _lastPingTime = 0;          ///< Unix time of most recently sent automatic ping

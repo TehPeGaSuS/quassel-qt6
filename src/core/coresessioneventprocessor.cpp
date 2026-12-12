@@ -208,8 +208,12 @@ void CoreSessionEventProcessor::processIrcEventCap(IrcEvent* e)
         }
 
         // Begin capability requests when capability listing complete
-        if (capListFinished)
+        if (capListFinished) {
+            // IRCv3 STS: a plaintext connection is dropped and redone with TLS
+            if (coreNet->handleStsCapability())
+                return;
             coreNet->beginCapNegotiation();
+        }
     }
     else if (capCommand == "ACK") {
         // CAP ACK requires at least 3 parameters (no empty response allowed)

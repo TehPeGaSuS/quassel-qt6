@@ -22,6 +22,9 @@
 
 #include <algorithm>
 
+#include <QDateTime>
+#include <QMutex>
+#include <QSettings>
 #include <QDebug>
 #include <QHostInfo>
 #include <QRandomGenerator>
@@ -59,6 +62,47 @@ QString dropModes(const QString& input, const QString& removedModes)
             filtered.append(mode);
     }
     return filtered;
+}
+
+}  // namespace
+
+namespace {
+
+// IRCv3 STS policies, shared by all users of the core and kept in their own
+// file: Quassel's Settings cache isn't safe to use from session threads.
+QMutex stsMutex;
+
+QSettings stsStore()
+{
+    return QSettings(Quassel::configDirPath() + QStringLiteral("sts-policies.ini"), QSettings::IniFormat);
+}
+
+QString stsKey(const QString& host)
+{
+    // QSettings treats '/' and '\\' specially; hostnames don't contain them
+    return host.toLower();
+}
+
+/// Port of the unexpired STS policy for host, or 0
+quint16 stsPolicyPort(const QString& host)
+{
+    QMutexLocker lock(&stsMutex);
+    const QVariantMap policy = stsStore().value(stsKey(host)).toMap();
+    if (policy.isEmpty() || policy.value("expires").toLongLong() <= QDateTime::currentSecsSinceEpoch())
+        return 0;
+    return static_cast<quint16>(policy.value("port").toUInt());
+}
+
+void setStsPolicy(const QString& host, quint16 port, qint64 expires)
+{
+    QMutexLocker lock(&stsMutex);
+    stsStore().setValue(stsKey(host), QVariantMap{{"port", port}, {"expires", expires}});
+}
+
+void removeStsPolicy(const QString& host)
+{
+    QMutexLocker lock(&stsMutex);
+    stsStore().remove(stsKey(host));
 }
 
 }  // namespace
@@ -285,8 +329,15 @@ void CoreNetwork::connectToIrc(bool reconnecting)
     _capNegotiationActive = false;
     _capInitialNegotiationEnded = false;
 
+    // An STS upgrade reconnects to the same server, just with TLS
+    const bool stsUpgrade = _stsUpgradePort != 0;
+    _stsPort = 0;
+
     // use a random server?
-    if (useRandomServer()) {
+    if (stsUpgrade) {
+        // keep _lastUsedServerIndex
+    }
+    else if (useRandomServer()) {
         _lastUsedServerIndex = QRandomGenerator::global()->bounded(serverList().size());
     }
     else if (_previousConnectionAttemptFailed) {
@@ -305,6 +356,22 @@ void CoreNetwork::connectToIrc(bool reconnecting)
     else {
         // Start out with the top server in the list
         _lastUsedServerIndex = 0;
+    }
+
+    if (stsUpgrade) {
+        _stsPort = _stsUpgradePort;
+        _stsUpgradePort = 0;
+    }
+    else if (!configuredServer().useSsl) {
+        _stsPort = stsPolicyPort(configuredServer().host);
+        if (_stsPort) {
+            showMessage(NetworkInternalMessage(
+                Message::Server,
+                BufferInfo::StatusBuffer,
+                "",
+                tr("Using TLS on port %1: this server requires secure connections (STS policy).").arg(_stsPort)
+            ));
+        }
     }
 
     Server server = usedServer();
@@ -736,6 +803,11 @@ void CoreNetwork::onSocketDisconnected()
         _quitRequested = false;
         setConnectionState(Network::Disconnected);
         Core::setNetworkConnected(userId(), networkId(), false);
+    }
+    else if (_stsUpgradePort) {
+        // Reconnect right away with TLS, even if auto-reconnect is off
+        setConnectionState(Network::Reconnecting);
+        QTimer::singleShot(0, this, [this]() { connectToIrc(true); });
     }
     else if (_autoReconnectCount != 0) {
         setConnectionState(Network::Reconnecting);
@@ -1603,7 +1675,8 @@ void CoreNetwork::sendAutoWho()
 void CoreNetwork::onSslErrors(const QList<QSslError>& sslErrors)
 {
     Server server = usedServer();
-    if (server.sslVerify) {
+    // STS requires a valid certificate
+    if (server.sslVerify || stsPolicyPort(server.host)) {
         // Treat the SSL error as a hard error
         QString sslErrorMessage = tr("Encrypted connection couldn't be verified, disconnecting "
                                      "since verification is required");
@@ -1696,6 +1769,16 @@ void CoreNetwork::writeToSocket(const QByteArray& data)
 
 Network::Server CoreNetwork::usedServer() const
 {
+    Server server = configuredServer();
+    if (_stsPort) {
+        server.useSsl = true;
+        server.port = _stsPort;
+    }
+    return server;
+}
+
+Network::Server CoreNetwork::configuredServer() const
+{
     if (_lastUsedServerIndex < serverList().count())
         return serverList()[_lastUsedServerIndex];
 
@@ -1731,7 +1814,7 @@ void CoreNetwork::requestDisconnect() const
 
 void CoreNetwork::requestSetNetworkInfo(const NetworkInfo& info)
 {
-    Network::Server currentServer = usedServer();
+    Network::Server currentServer = configuredServer();
     setNetworkInfo(info);
     Core::updateNetwork(coreSession()->user(), info);
 
@@ -1822,4 +1905,47 @@ QList<QList<QByteArray>> CoreNetwork::splitMessage(const QString& cmd,
     } while (wrkMsg.size() > 0);
 
     return msgsToSend;
+}
+
+bool CoreNetwork::handleStsCapability()
+{
+    if (!capAvailable("sts"))
+        return false;
+
+    // Value is a comma-separated list of key[=value], e.g. "port=6697" or "duration=31536000"
+    QHash<QString, QString> keys;
+    for (const QString& item : capValue("sts").split(',', Qt::SkipEmptyParts)) {
+        keys.insert(item.section('=', 0, 0).trimmed().toLower(), item.section('=', 1).trimmed());
+    }
+
+    const QString host = configuredServer().host;
+    bool ok = false;
+
+    if (!_socket->isEncrypted()) {
+        // Insecure connection: only "port" matters; reconnect with TLS there
+        const uint port = keys.value("port").toUInt(&ok);
+        if (!ok || port == 0 || port > 65535)
+            return false;
+        showMessage(NetworkInternalMessage(
+            Message::Server,
+            BufferInfo::StatusBuffer,
+            "",
+            tr("This server requires secure connections (STS). Reconnecting with TLS on port %1...").arg(port)
+        ));
+        _stsUpgradePort = static_cast<quint16>(port);
+        disconnectFromIrc(false, QString(), true);
+        return true;
+    }
+
+    // Secure connection: "duration" (seconds) sets or renews the policy, 0 removes it
+    if (!keys.contains("duration"))
+        return false;
+    const qint64 duration = keys.value("duration").toLongLong(&ok);
+    if (!ok || duration < 0)
+        return false;
+    if (duration == 0)
+        removeStsPolicy(host);
+    else
+        setStsPolicy(host, _socket->peerPort(), QDateTime::currentSecsSinceEpoch() + duration);
+    return false;
 }
