@@ -488,7 +488,7 @@ IdentityId SqliteStorage::createIdentity(UserId user, CoreIdentity& identity)
         query.prepare(queryString("insert_identity"));
         query.bindValue(":userid", user.toInt());
         query.bindValue(":identityname", identity.identityName());
-        query.bindValue(":realname", identity.realName());
+        query.bindValue(":realname", identity.realName().isNull() ? QStringLiteral("") : identity.realName());  // NOT NULL
         query.bindValue(":awaynick", identity.awayNick());
         query.bindValue(":awaynickenabled", identity.awayNickEnabled() ? 1 : 0);
         query.bindValue(":awayreason", identity.awayReason());
@@ -561,7 +561,7 @@ bool SqliteStorage::updateIdentity(UserId user, const CoreIdentity& identity)
         QSqlQuery query(db);
         query.prepare(queryString("update_identity"));
         query.bindValue(":identityname", identity.identityName());
-        query.bindValue(":realname", identity.realName());
+        query.bindValue(":realname", identity.realName().isNull() ? QStringLiteral("") : identity.realName());  // NOT NULL
         query.bindValue(":awaynick", identity.awayNick());
         query.bindValue(":awaynickenabled", identity.awayNickEnabled() ? 1 : 0);
         query.bindValue(":awayreason", identity.awayReason());
@@ -800,7 +800,7 @@ void SqliteStorage::bindServerInfo(QSqlQuery& query, const Network::Server& serv
     query.bindValue(":sslversion", server.sslVersion);
     query.bindValue(":useproxy", server.useProxy ? 1 : 0);
     query.bindValue(":proxytype", server.proxyType);
-    query.bindValue(":proxyhost", server.proxyHost);
+    query.bindValue(":proxyhost", server.proxyHost.isNull() ? QStringLiteral("") : server.proxyHost);  // NOT NULL; Qt 6 binds a null QString as NULL
     query.bindValue(":proxyport", server.proxyPort);
     query.bindValue(":proxyuser", server.proxyUser);
     query.bindValue(":proxypass", server.proxyPass);

@@ -523,7 +523,7 @@ IdentityId PostgreSqlStorage::createIdentity(UserId user, CoreIdentity& identity
     query.prepare(queryString("insert_identity"));
     query.bindValue(":userid", user.toInt());
     query.bindValue(":identityname", identity.identityName());
-    query.bindValue(":realname", identity.realName());
+    query.bindValue(":realname", identity.realName().isNull() ? QStringLiteral("") : identity.realName());  // NOT NULL
     query.bindValue(":awaynick", identity.awayNick());
     query.bindValue(":awaynickenabled", identity.awayNickEnabled());
     query.bindValue(":awayreason", identity.awayReason());
@@ -601,7 +601,7 @@ bool PostgreSqlStorage::updateIdentity(UserId user, const CoreIdentity& identity
     QSqlQuery query(db);
     query.prepare(queryString("update_identity"));
     query.bindValue(":identityname", identity.identityName());
-    query.bindValue(":realname", identity.realName());
+    query.bindValue(":realname", identity.realName().isNull() ? QStringLiteral("") : identity.realName());  // NOT NULL
     query.bindValue(":awaynick", identity.awayNick());
     query.bindValue(":awaynickenabled", identity.awayNickEnabled());
     query.bindValue(":awayreason", identity.awayReason());
@@ -838,7 +838,7 @@ void PostgreSqlStorage::bindServerInfo(QSqlQuery& query, const Network::Server& 
     query.bindValue(":sslversion", server.sslVersion);
     query.bindValue(":useproxy", server.useProxy);
     query.bindValue(":proxytype", server.proxyType);
-    query.bindValue(":proxyhost", server.proxyHost);
+    query.bindValue(":proxyhost", server.proxyHost.isNull() ? QStringLiteral("") : server.proxyHost);  // NOT NULL; Qt 6 binds a null QString as NULL
     query.bindValue(":proxyport", server.proxyPort);
     query.bindValue(":proxyuser", server.proxyUser);
     query.bindValue(":proxypass", server.proxyPass);
