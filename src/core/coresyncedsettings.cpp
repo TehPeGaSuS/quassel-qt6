@@ -34,8 +34,9 @@ CoreSyncedSettings::CoreSyncedSettings(CoreSession* parent)
     initSetValues(Core::getUserSetting(_user, storageKey).toMap());
 }
 
-void CoreSyncedSettings::requestSetValue(const QString& key, const QVariant& value)
+void CoreSyncedSettings::requestSetValue(const QString& key, const QVariantList& wrapped)
 {
+    const QVariant value = wrapped.isEmpty() ? QVariant() : wrapped.first();
     if (!isValidKey(key))
         return;
     if (value.isValid() && !_values.contains(key) && _values.size() >= MaxKeys) {
@@ -44,7 +45,7 @@ void CoreSyncedSettings::requestSetValue(const QString& key, const QVariant& val
     }
     const int before = _values.size();
     const QVariant old = _values.value(key);
-    setValue(key, value);
+    setValue(key, wrapped);
     if (_values.size() != before || _values.value(key) != old)
         Core::setUserSetting(_user, storageKey, _values);
 }

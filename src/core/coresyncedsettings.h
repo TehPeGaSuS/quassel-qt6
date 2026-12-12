@@ -34,7 +34,7 @@ public:
     explicit CoreSyncedSettings(CoreSession* parent);
 
 public slots:
-    void requestSetValue(const QString& key, const QVariant& value) override;
+    void requestSetValue(const QString& key, const QVariantList& value) override;
 
 private:
     UserId _user;

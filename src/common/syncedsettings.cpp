@@ -45,10 +45,11 @@ void SyncedSettings::initSetValues(const QVariantMap& values)
     }
 }
 
-void SyncedSettings::setValue(const QString& key, const QVariant& value)
+void SyncedSettings::setValue(const QString& key, const QVariantList& wrapped)
 {
     if (!isValidKey(key))
         return;
+    const QVariant value = wrapped.isEmpty() ? QVariant() : wrapped.first();
     if (!value.isValid()) {
         if (_values.remove(key) == 0)
             return;
@@ -58,6 +59,6 @@ void SyncedSettings::setValue(const QString& key, const QVariant& value)
             return;
         _values.insert(key, value);
     }
-    SYNC(ARG(key), ARG(value))
+    SYNC(ARG(key), ARG(wrapped))
     emit valueChanged(key, value);
 }

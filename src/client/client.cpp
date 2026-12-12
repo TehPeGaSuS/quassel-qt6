@@ -341,6 +341,7 @@ void Client::setSyncedToCore()
     p->synchronize(bufferSyncer());
 
     // Settings stored in the core (per-chat filters etc.); local settings mirror them
+    qDebug() << "SyncedSettings: core feature enabled =" << isCoreFeatureEnabled(Quassel::Feature::SyncedSettings);
     if (isCoreFeatureEnabled(Quassel::Feature::SyncedSettings)) {
         Q_ASSERT(!_syncedSettings);
         _syncedSettings = new SyncedSettings(this);
@@ -690,11 +691,13 @@ void Client::onSyncedSettingsInitDone()
 {
     // Merge: values only this client has go up to the core, then the core's values are applied here.
     // Where both have a value, the core's wins.
+    qDebug() << "SyncedSettings: initDone, core has" << _syncedSettings->keys();
     BufferSettings::uploadToCore(_syncedSettings);
     BufferSettings::applyFromCore(_syncedSettings);
 }
 
 void Client::onSyncedSettingChanged(const QString& key, const QVariant& value)
 {
+    qDebug() << "SyncedSettings: from core" << key << value;
     BufferSettings::applySyncedValue(key, value);
 }

@@ -154,10 +154,12 @@ bool BufferSettings::isSyncedKey(const QString& key)
 void BufferSettings::setSynced(const QString& key, const QVariant& data)
 {
     setLocalValue(key, data);
+    qDebug() << "SyncedSettings: local set" << _idString << key << data << "applying" << applyingFromCore
+             << "group" << isSyncedGroup() << "object" << (Client::syncedSettings() != nullptr);
     if (applyingFromCore || !isSyncedGroup())
         return;
     if (SyncedSettings* synced = Client::syncedSettings())
-        synced->requestSetValue(QStringLiteral("Buffer/%1/%2").arg(_idString, key), data);
+        synced->requestSet(QStringLiteral("Buffer/%1/%2").arg(_idString, key), data);
 }
 
 void BufferSettings::removeSynced(const QString& key)
@@ -166,7 +168,7 @@ void BufferSettings::removeSynced(const QString& key)
     if (applyingFromCore || !isSyncedGroup())
         return;
     if (SyncedSettings* synced = Client::syncedSettings())
-        synced->requestSetValue(QStringLiteral("Buffer/%1/%2").arg(_idString, key), QVariant());
+        synced->requestSet(QStringLiteral("Buffer/%1/%2").arg(_idString, key), QVariant());
 }
 
 void BufferSettings::uploadToCore(SyncedSettings* synced)
@@ -179,8 +181,10 @@ void BufferSettings::uploadToCore(SyncedSettings* synced)
         for (const QString& key : syncedKeyNames()) {
             const QString syncedKey = QStringLiteral("Buffer/%1/%2").arg(id, key);
             const QVariant value = bs.localValue(key);
-            if (value.isValid() && !synced->contains(syncedKey))
-                synced->requestSetValue(syncedKey, value);
+            if (value.isValid() && !synced->contains(syncedKey)) {
+                qDebug() << "SyncedSettings: upload" << syncedKey << value;
+                synced->requestSet(syncedKey, value);
+            }
         }
     }
 }

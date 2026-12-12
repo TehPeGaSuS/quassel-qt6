@@ -45,6 +45,11 @@ public:
     explicit SyncedSettings(QObject* parent = nullptr);
 
     QVariant value(const QString& key, const QVariant& defaultValue = {}) const;
+    //! Asks the core to set (or, with an invalid QVariant, remove) a value
+    void requestSet(const QString& key, const QVariant& value)
+    {
+        requestSetValue(key, value.isValid() ? QVariantList{value} : QVariantList{});
+    }
     bool contains(const QString& key) const { return _values.contains(key); }
     QStringList keys() const { return _values.keys(); }
 
@@ -57,8 +62,10 @@ public slots:
     QVariantMap initValues() const { return _values; }
     void initSetValues(const QVariantMap& values);
 
-    virtual void requestSetValue(const QString& key, const QVariant& value) { REQUEST(ARG(key), ARG(value)) }
-    void setValue(const QString& key, const QVariant& value);
+    // Over the wire the value travels in a list ([value] = set, [] = remove): the sync layer can't
+    // pass a bare QVariant parameter (it checks the contained type against the declared one).
+    virtual void requestSetValue(const QString& key, const QVariantList& value) { REQUEST(ARG(key), ARG(value)) }
+    void setValue(const QString& key, const QVariantList& value);
 
 signals:
     void valueChanged(const QString& key, const QVariant& value);
