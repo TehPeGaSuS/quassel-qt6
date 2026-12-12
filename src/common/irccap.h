@@ -143,6 +143,15 @@ namespace IrcCap {
     const QString SERVER_TIME = "server-time";
 
     /**
+     * Standard replies (FAIL/WARN/NOTE).
+     *
+     * Servers may send them regardless; requesting it tells the server we display them.
+     *
+     * https://ircv3.net/specs/extensions/standard-replies
+     */
+    const QString STANDARD_REPLIES = "standard-replies";
+
+    /**
      * Vendor-specific capabilities
      */
     namespace Vendor {
@@ -189,6 +198,7 @@ namespace IrcCap {
                                               SETNAME,
                                               USERHOST_IN_NAMES,
                                               SERVER_TIME,
+                                              STANDARD_REPLIES,
                                               Vendor::TWITCH_MEMBERSHIP,
                                               Vendor::ZNC_SELF_MESSAGE};
     // NOTE: If you modify the knownCaps list, update the constants above as needed.
