@@ -62,6 +62,7 @@ public:
         BufferSwitchTo = 0x30,
         BufferRemove = 0x40,
         BufferMarkAsRead = 0x50,
+        BufferMute = 0x60,
 
         // Hide actions
         HideMask = 0x0f00,

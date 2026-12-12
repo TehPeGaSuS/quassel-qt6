@@ -387,7 +387,12 @@ QVariant BufferItem::data(int column, int role) const
     case NetworkModel::ItemActiveRole:
         return isActive();
     case NetworkModel::BufferActivityRole:
+        // Muted chats look quiet everywhere: lists, hotlist, "next unread"
+        if (NetworkModel::isBufferMuted(bufferInfo().bufferId()))
+            return (int)BufferInfo::NoActivity;
         return (int)activityLevel();
+    case NetworkModel::BufferMutedRole:
+        return NetworkModel::isBufferMuted(bufferInfo().bufferId());
     case NetworkModel::BufferFirstUnreadMsgIdRole:
         return QVariant::fromValue(firstUnreadMsgId());
     case NetworkModel::MarkerLineMsgIdRole:
@@ -1662,4 +1667,19 @@ void NetworkModel::highlightCountChanged(BufferId bufferId, int count)
         return;
     }
     _bufferItem->addActivity(Message::Types{}, count > 0);
+}
+
+bool NetworkModel::isBufferMuted(BufferId bufferId)
+{
+    return BufferSettings(bufferId).value("Muted", false).toBool();
+}
+
+void NetworkModel::setBufferMuted(BufferId bufferId, bool muted)
+{
+    if (isBufferMuted(bufferId) == muted)
+        return;
+    BufferSettings(bufferId).setValue("Muted", muted);
+    BufferItem* item = findBufferItem(bufferId);
+    if (item)
+        emit item->dataChanged();
 }

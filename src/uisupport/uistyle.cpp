@@ -320,7 +320,13 @@ QVariant UiStyle::bufferViewItemData(const QModelIndex& index, int role) const
     fmt.merge(_listItemFormats.value(fmtType));
 
     BufferInfo::ActivityLevel activity = (BufferInfo::ActivityLevel)index.data(NetworkModel::BufferActivityRole).toInt();
-    if (activity & BufferInfo::Highlight) {
+    if (index.data(NetworkModel::BufferMutedRole).toBool()) {
+        // Muted: dimmed like an inactive chat, in italics
+        fmt.merge(_listItemFormats.value(ItemFormatType::BufferViewItem | ItemFormatType::InactiveBuffer));
+        fmt.merge(_listItemFormats.value(fmtType | ItemFormatType::InactiveBuffer));
+        fmt.setFontItalic(true);
+    }
+    else if (activity & BufferInfo::Highlight) {
         fmt.merge(_listItemFormats.value(ItemFormatType::BufferViewItem | ItemFormatType::HighlightedBuffer));
         fmt.merge(_listItemFormats.value(fmtType | ItemFormatType::HighlightedBuffer));
     }

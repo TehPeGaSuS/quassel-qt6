@@ -44,6 +44,7 @@ ContextMenuActionProvider::ContextMenuActionProvider(QObject* parent)
     registerAction(BufferPart, icon::get("irc-close-channel"), tr("Part"));
     registerAction(BufferRemove, tr("Delete Chat(s)..."));
     registerAction(BufferMarkAsRead, icon::get("mail-mark-read"), tr("Mark as Read"));
+    registerAction(BufferMute, icon::get("audio-volume-muted"), tr("Mute"));
     registerAction(NetworkMarkAllAsRead, icon::get("mail-mark-read"), tr("Mark All Chats as Read"));
     registerAction(BufferSwitchTo, tr("Go to Chat"));
 
@@ -298,6 +299,8 @@ void ContextMenuActionProvider::addBufferItemActions(QMenu* menu, const QModelIn
 
     menu->addSeparator();
     addAction(BufferMarkAsRead, menu, index);
+    if (Action* mute = addAction(BufferMute, menu, index))
+        mute->setText(index.data(NetworkModel::BufferMutedRole).toBool() ? tr("Unmute") : tr("Mute"));
     menu->addSeparator();
     switch (bufferInfo.type()) {
     case BufferInfo::ChannelBuffer:

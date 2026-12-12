@@ -330,6 +330,7 @@ public:
         IrcChannelRole,
         BufferFirstUnreadMsgIdRole,
         MarkerLineMsgIdRole,
+        BufferMutedRole,  ///< Muted chat: no notifications, no unread/highlight state in lists
     };
 
     enum ItemType
@@ -371,6 +372,10 @@ public:
 
     QString bufferName(BufferId bufferId) const;
     BufferInfo::Type bufferType(BufferId bufferId) const;
+
+    // Muting is a per-client setting (stored in the client's buffer settings)
+    static bool isBufferMuted(BufferId bufferId);
+    void setBufferMuted(BufferId bufferId, bool muted);
     BufferInfo bufferInfo(BufferId bufferId) const;
     MsgId lastSeenMsgId(BufferId bufferId) const;
     MsgId markerLineMsgId(BufferId bufferId) const;
