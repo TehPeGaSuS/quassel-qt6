@@ -68,7 +68,11 @@ bool MessageModel::setData(const QModelIndex& index, const QVariant& value, int 
         return false;
 
     if (messageItemAt(row)->setData(index.column(), value, role)) {
-        emit dataChanged(index, index);
+        // RedirectedToRole is internal bookkeeping, set by MessageFilter while it filters this very row.
+        // Emitting dataChanged then makes the proxy re-filter mid-filtering and insert the row twice
+        // (redirected notices shown twice in the current chat).
+        if (role != MessageModel::RedirectedToRole)
+            emit dataChanged(index, index);
         return true;
     }
     return false;
