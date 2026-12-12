@@ -2605,3 +2605,30 @@ int PostgreSqlStorage::purgeBacklogBatch(const QDateTime& olderThan, int keepMin
     db.commit();
     return deleted;
 }
+
+QList<BufferId> PostgreSqlStorage::emptyQueryBuffers(UserId user)
+{
+    QList<BufferId> result;
+    QSqlQuery q(logDb());
+    q.prepare(QStringLiteral("SELECT bufferid FROM buffer b WHERE userid = :userid AND buffertype = :type "
+                             "AND NOT EXISTS (SELECT 1 FROM backlog bl WHERE bl.bufferid = b.bufferid)"));
+    q.bindValue(":userid", user.toInt());
+    q.bindValue(":type", int(BufferInfo::QueryBuffer));
+    safeExec(q);
+    if (!watchQuery(q))
+        return result;
+    while (q.next())
+        result << BufferId(q.value(0).toInt());
+    return result;
+}
+
+int PostgreSqlStorage::purgeOrphanSenders()
+{
+    QSqlQuery q(logDb());
+    q.prepare(QStringLiteral("DELETE FROM sender s WHERE NOT EXISTS "
+                             "(SELECT 1 FROM backlog bl WHERE bl.senderid = s.senderid)"));
+    safeExec(q);
+    if (!watchQuery(q))
+        return -1;
+    return q.numRowsAffected();
+}

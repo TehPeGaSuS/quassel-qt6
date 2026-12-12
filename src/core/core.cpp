@@ -1290,5 +1290,11 @@ void Core::purgeBacklogStep()
         qWarning() << qPrintable(tr("Backlog retention: database error, will retry tomorrow"));
     if (_backlogPurged > 0 || deleted < 0)
         qInfo() << qPrintable(tr("Backlog retention: deleted %1 messages older than %2 days").arg(_backlogPurged).arg(_backlogRetentionDays));
+    if (_backlogPurged > 0) {
+        // Sender rows (nick!user@host) that no message uses any more
+        const int senders = _storage->purgeOrphanSenders();
+        if (senders > 0)
+            qInfo() << qPrintable(tr("Backlog retention: deleted %1 unused senders").arg(senders));
+    }
     _backlogPurgeCutoff = QDateTime();
 }

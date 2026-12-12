@@ -356,6 +356,9 @@ void Quassel::setupCliParser()
                 "Environment: QUASSEL_BACKLOG_KEEP_MIN."),
              tr("count"),
              "500"},
+            {"delete-empty-pm",
+             tr("Once a day, delete private message chats that have no messages left (e.g. after --backlog-retention), "
+                "unless the other person is currently visible. Environment: QUASSEL_DELETE_EMPTY_PM=1.")},
             {"proxy-cidr", tr("Set IP range from which proxy protocol definitions are allowed"), tr("<address>[,...]"), "::1,127.0.0.1"},
             {"require-ssl", tr("Require SSL for remote (non-loopback) client connections.")},
             {"ssl-cert", tr("Specify the path to the SSL certificate."), tr("path"), "configdir/quasselCert.pem"},

@@ -2696,3 +2696,33 @@ int SqliteStorage::purgeBacklogBatch(const QDateTime& olderThan, int keepMin, in
     unlock();
     return deleted;
 }
+
+QList<BufferId> SqliteStorage::emptyQueryBuffers(UserId user)
+{
+    QList<BufferId> result;
+    QSqlQuery q(logDb());
+    q.prepare(QStringLiteral("SELECT bufferid FROM buffer WHERE userid = :userid AND buffertype = :type "
+                             "AND NOT EXISTS (SELECT 1 FROM backlog WHERE backlog.bufferid = buffer.bufferid)"));
+    q.bindValue(":userid", user.toInt());
+    q.bindValue(":type", int(BufferInfo::QueryBuffer));
+    lockForRead();
+    safeExec(q);
+    while (q.next())
+        result << BufferId(q.value(0).toInt());
+    unlock();
+    watchQuery(q);
+    return result;
+}
+
+int SqliteStorage::purgeOrphanSenders()
+{
+    // backlog.senderid has no index in SQLite; NOT IN builds a temporary one
+    QSqlQuery q(logDb());
+    q.prepare(QStringLiteral("DELETE FROM sender WHERE senderid NOT IN (SELECT senderid FROM backlog)"));
+    lockForWrite();
+    safeExec(q);
+    unlock();
+    if (!watchQuery(q))
+        return -1;
+    return q.numRowsAffected();
+}

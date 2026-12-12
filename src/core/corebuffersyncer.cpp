@@ -28,6 +28,7 @@
 #include "coresession.h"
 #include "ircchannel.h"
 #include "util.h"
+#include "quassel.h"
 #include "backgroundtaskhandler.h"
 
 class PurgeEvent : public QEvent
@@ -52,6 +53,13 @@ CoreBufferSyncer::CoreBufferSyncer(CoreSession* parent)
     for (const QVariant& id : Core::getUserSetting(parent->user(), "MutedBuffers").toList())
         setBufferMuted(BufferId(id.toInt()), true);
     connect(this, &BufferSyncer::bufferRemoved, this, &CoreBufferSyncer::saveMutedBuffers);
+
+    // --delete-empty-pm: daily, starting 10 minutes after startup (after backlog retention's first run)
+    if (Quassel::isOptionSet("delete-empty-pm") || qEnvironmentVariable("QUASSEL_DELETE_EMPTY_PM") == QLatin1String("1")) {
+        connect(&_emptyQueryTimer, &QTimer::timeout, this, &CoreBufferSyncer::deleteEmptyQueries);
+        _emptyQueryTimer.start(24 * 60 * 60 * 1000);
+        QTimer::singleShot(10 * 60 * 1000, this, &CoreBufferSyncer::deleteEmptyQueries);
+    }
 
     connect(
         parent->backgroundTaskHandler(),
@@ -249,4 +257,22 @@ void CoreBufferSyncer::saveMutedBuffers()
     for (const QVariant& v : initMutedBuffers())
         ids << v.value<BufferId>().toInt();
     Core::setUserSetting(_coreSession->user(), "MutedBuffers", ids);
+}
+
+void CoreBufferSyncer::deleteEmptyQueries()
+{
+    int removed = 0;
+    for (BufferId bufferId : Core::emptyQueryBuffers(_coreSession->user())) {
+        const BufferInfo info = Core::getBufferInfo(_coreSession->user(), bufferId);
+        if (!info.isValid() || info.type() != BufferInfo::QueryBuffer)
+            continue;
+        // Keep it while the person is around: the query may have just been opened
+        CoreNetwork* net = _coreSession->network(info.networkId());
+        if (net && net->ircUser(info.bufferName()))
+            continue;
+        removeBuffer(bufferId);  // removes it from the database and from every client
+        ++removed;
+    }
+    if (removed > 0)
+        qInfo() << qPrintable(tr("Deleted %n empty private message chat(s) for user %1", "", removed).arg(_coreSession->user().toInt()));
 }

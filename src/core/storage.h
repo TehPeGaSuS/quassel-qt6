@@ -502,6 +502,15 @@ public:
         Q_UNUSED(olderThan) Q_UNUSED(keepMin) Q_UNUSED(limit) return 0;
     }
 
+    //! Query buffers of \p user that have no messages left (after backlog retention)
+    virtual QList<BufferId> emptyQueryBuffers(UserId user)
+    {
+        Q_UNUSED(user) return {};
+    }
+
+    //! Deletes sender rows no message refers to any more; returns how many, -1 on error
+    virtual int purgeOrphanSenders() { return 0; }
+
     //! Store a Message in the storage backend and set its unique Id.
     /** \param msg  The message object to be stored
      *  \return true on success

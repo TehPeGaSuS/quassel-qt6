@@ -639,6 +639,8 @@ public:
      * \param user      The Owner of the buffers
      */
     static inline QHash<BufferId, int> highlightCounts(UserId user) { return instance()->_storage->highlightCounts(user); }
+    //! Query buffers of a user with no messages left (for --delete-empty-pm)
+    static inline QList<BufferId> emptyQueryBuffers(UserId user) { return instance()->_storage->emptyQueryBuffers(user); }
     //! Get the highlight count states for a buffer
     /** This method is used to load the highlight count of a buffer when its last seen message changes.
      *  \note This method is threadsafe.

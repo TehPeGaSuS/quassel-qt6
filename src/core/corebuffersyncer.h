@@ -22,6 +22,8 @@
 
 #include "buffersyncer.h"
 
+#include <QTimer>
+
 class CoreSession;
 
 class CoreBufferSyncer : public BufferSyncer
@@ -96,10 +98,12 @@ protected:
 
 private slots:
     void saveMutedBuffers();
+    void deleteEmptyQueries();
 
 private:
     CoreSession* _coreSession;
     bool _purgeBuffers;
+    QTimer _emptyQueryTimer;
 
     QSet<BufferId> dirtyLastSeenBuffers;
     QSet<BufferId> dirtyMarkerLineBuffers;

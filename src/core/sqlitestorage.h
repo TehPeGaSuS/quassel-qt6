@@ -112,6 +112,8 @@ public:
     /* Message handling */
     bool logMessage(Message& msg) override;
     int purgeBacklogBatch(const QDateTime& olderThan, int keepMin, int limit) override;
+    QList<BufferId> emptyQueryBuffers(UserId user) override;
+    int purgeOrphanSenders() override;
     bool logMessages(MessageList& msgs) override;
     std::vector<Message> requestMsgs(UserId user, BufferId bufferId, MsgId first = -1, MsgId last = -1, int limit = -1) override;
     std::vector<Message> requestMsgsFiltered(UserId user,
