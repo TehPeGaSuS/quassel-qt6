@@ -23,6 +23,9 @@
 #include <algorithm>
 
 #include <QDateTime>
+#include <QCryptographicHash>
+#include <QPasswordDigestor>
+#include <QMessageAuthenticationCode>
 #include <QMutex>
 #include <QSettings>
 #include <QDebug>
@@ -329,6 +332,8 @@ void CoreNetwork::connectToIrc(bool reconnecting)
     _capNegotiationActive = false;
     _capInitialNegotiationEnded = false;
     _historyBatches.clear();
+    _saslMechanism.clear();
+    _saslScramFailed = false;
 
     // An STS upgrade reconnects to the same server, just with TLS
     const bool stsUpgrade = _stsUpgradePort != 0;
@@ -1281,6 +1286,7 @@ void CoreNetwork::serverCapAcknowledged(const QString& capability)
         if (!identityPtr()->sslCert().isNull()) {
             if (saslMaybeSupports(IrcCap::SaslMech::EXTERNAL)) {
                 // EXTERNAL authentication supported, send request
+                _saslMechanism = IrcCap::SaslMech::EXTERNAL;
                 putRawLine(serverEncode("AUTHENTICATE EXTERNAL"));
             }
             else {
@@ -1294,9 +1300,20 @@ void CoreNetwork::serverCapAcknowledged(const QString& capability)
             }
         }
         else {
-            if (saslMaybeSupports(IrcCap::SaslMech::PLAIN)) {
+            // Prefer SCRAM-SHA-256 (the password never goes to the server) when the server
+            // lists it explicitly; fall back to PLAIN if it fails (see retrySaslWithPlain())
+            const QStringList mechs = capValue(IrcCap::SASL).toUpper().split(',', Qt::SkipEmptyParts);
+            if (!_saslScramFailed && mechs.contains(IrcCap::SaslMech::SCRAM_SHA_256)) {
+                _saslMechanism = IrcCap::SaslMech::SCRAM_SHA_256;
+                _scramBuffer.clear();
+                _scramNonce.clear();
+                _scramClientFirstBare.clear();
+                _scramServerSignature.clear();
+                putRawLine(serverEncode("AUTHENTICATE SCRAM-SHA-256"));
+            }
+            else if (saslMaybeSupports(IrcCap::SaslMech::PLAIN)) {
                 // PLAIN authentication supported, send request
-                // Only working with PLAIN atm, blowfish later
+                _saslMechanism = IrcCap::SaslMech::PLAIN;
                 putRawLine(serverEncode("AUTHENTICATE PLAIN"));
             }
             else {
@@ -1980,4 +1997,126 @@ void CoreNetwork::requestMissedHistory(const QString& channel, const QDateTime& 
     putRawLine(serverEncode(QStringLiteral("CHATHISTORY BETWEEN %1 timestamp=%2 timestamp=%3 %4")
                                 .arg(channel, since.toString(Qt::ISODateWithMs), until.toString(Qt::ISODateWithMs))
                                 .arg(limit)));
+}
+
+// ---- SASL SCRAM-SHA-256 (RFC 5802 / RFC 7677) ----
+
+namespace {
+QByteArray hmacSha256(const QByteArray& key, const QByteArray& data)
+{
+    return QMessageAuthenticationCode::hash(data, key, QCryptographicHash::Sha256);
+}
+
+QByteArray scramEscape(QByteArray name)
+{
+    return name.replace("=", "=3D").replace(",", "=2C");
+}
+
+QHash<char, QByteArray> scramAttributes(const QByteArray& message)
+{
+    QHash<char, QByteArray> attrs;
+    for (const QByteArray& part : message.split(',')) {
+        if (part.size() >= 2 && part.at(1) == '=')
+            attrs.insert(part.at(0), part.mid(2));
+    }
+    return attrs;
+}
+}  // namespace
+
+void CoreNetwork::sendSaslPayload(const QByteArray& data)
+{
+    // AUTHENTICATE payloads are base64, sent in chunks of 400 bytes; a final
+    // exactly-400-byte chunk is followed by "+"
+    const QByteArray b64 = data.toBase64();
+    if (b64.isEmpty()) {
+        putRawLine("AUTHENTICATE +");
+        return;
+    }
+    for (int i = 0; i < b64.size(); i += 400)
+        putRawLine("AUTHENTICATE " + b64.mid(i, 400));
+    if (b64.size() % 400 == 0)
+        putRawLine("AUTHENTICATE +");
+}
+
+void CoreNetwork::handleScramChallenge(const QByteArray& payload)
+{
+    // Collect chunked payloads until a chunk shorter than 400 bytes (or "+")
+    if (payload != "+")
+        _scramBuffer += payload;
+    if (payload != "+" && payload.size() == 400)
+        return;
+    const QByteArray message = QByteArray::fromBase64(_scramBuffer);
+    _scramBuffer.clear();
+
+    auto fail = [this](const QString& reason) {
+        showMessage(NetworkInternalMessage(Message::Error, BufferInfo::StatusBuffer, "",
+                                           tr("SASL SCRAM-SHA-256 failed: %1").arg(reason)));
+        putRawLine("AUTHENTICATE *");  // abort; the server answers 906 and we move on
+    };
+
+    if (message.isEmpty() && _scramClientFirstBare.isEmpty()) {
+        // Server is ready: send client-first-message "n,,n=<user>,r=<nonce>"
+        QByteArray random(18, Qt::Uninitialized);
+        for (char& c : random)
+            c = static_cast<char>(QRandomGenerator::system()->bounded(256));
+        _scramNonce = random.toBase64();
+        _scramClientFirstBare = "n=" + scramEscape(saslAccount().toUtf8()) + ",r=" + _scramNonce;
+        sendSaslPayload("n,," + _scramClientFirstBare);
+        return;
+    }
+
+    const QHash<char, QByteArray> attrs = scramAttributes(message);
+    if (attrs.contains('e')) {
+        fail(QString::fromUtf8(attrs.value('e')));
+        return;
+    }
+
+    if (_scramServerSignature.isEmpty()) {
+        // server-first-message "r=<nonce>,s=<salt>,i=<iterations>"
+        const QByteArray nonce = attrs.value('r');
+        const QByteArray salt = QByteArray::fromBase64(attrs.value('s'));
+        const int iterations = attrs.value('i').toInt();
+        if (!nonce.startsWith(_scramNonce) || nonce.size() == _scramNonce.size() || salt.isEmpty() || iterations < 1) {
+            fail(tr("invalid server response"));
+            return;
+        }
+        const QByteArray salted = QPasswordDigestor::deriveKeyPbkdf2(QCryptographicHash::Sha256,
+                                                                      saslPassword().toUtf8(), salt, iterations, 32);
+        const QByteArray clientKey = hmacSha256(salted, "Client Key");
+        const QByteArray storedKey = QCryptographicHash::hash(clientKey, QCryptographicHash::Sha256);
+        const QByteArray finalWithoutProof = "c=biws,r=" + nonce;  // biws = base64("n,,")
+        const QByteArray authMessage = _scramClientFirstBare + "," + message + "," + finalWithoutProof;
+        const QByteArray clientSignature = hmacSha256(storedKey, authMessage);
+        QByteArray proof = clientKey;
+        for (int i = 0; i < proof.size(); ++i)
+            proof[i] = static_cast<char>(proof.at(i) ^ clientSignature.at(i));
+        _scramServerSignature = hmacSha256(hmacSha256(salted, "Server Key"), authMessage);
+        sendSaslPayload(finalWithoutProof + ",p=" + proof.toBase64());
+        return;
+    }
+
+    // server-final-message "v=<signature>": proves the server knows our credentials
+    if (QByteArray::fromBase64(attrs.value('v')) != _scramServerSignature) {
+        fail(tr("the server's signature doesn't match"));
+        return;
+    }
+    putRawLine("AUTHENTICATE +");
+}
+
+bool CoreNetwork::retrySaslWithPlain()
+{
+    const bool wasScram = _saslMechanism == IrcCap::SaslMech::SCRAM_SHA_256;
+    _scramNonce.clear();
+    _scramClientFirstBare.clear();
+    _scramServerSignature.clear();
+    _scramBuffer.clear();
+    if (!wasScram || _saslScramFailed || !saslMaybeSupports(IrcCap::SaslMech::PLAIN))
+        return false;
+    // Services may lack SCRAM credentials for the account (e.g. old password hashes)
+    _saslScramFailed = true;
+    _saslMechanism = IrcCap::SaslMech::PLAIN;
+    showMessage(NetworkInternalMessage(Message::Server, BufferInfo::StatusBuffer, "",
+                                       tr("SASL SCRAM-SHA-256 login failed, trying PLAIN...")));
+    putRawLine(serverEncode("AUTHENTICATE PLAIN"));
+    return true;
 }

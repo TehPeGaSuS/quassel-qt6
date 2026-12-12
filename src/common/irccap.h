@@ -234,5 +234,10 @@ namespace IrcCap {
          * EXTERNAL authentication, e.g. SSL certificate and keys
          */
         const QString EXTERNAL = "EXTERNAL";
+
+        /**
+         * SCRAM-SHA-256 (RFC 7677): password-based without sending the password
+         */
+        const QString SCRAM_SHA_256 = "SCRAM-SHA-256";
     }
 }

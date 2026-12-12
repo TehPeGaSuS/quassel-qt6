@@ -107,9 +107,14 @@ void CoreSessionEventProcessor::processIrcEventNumeric(IrcEventNumeric* e)
     // even when cloaked.
     // Every other reply should result in moving on
     // TODO Handle errors to stop connection if appropriate
+    case 904:  // ERR_SASLFAIL
+        // SCRAM may fail where PLAIN works (services without SCRAM credentials)
+        if (coreNetwork(e)->retrySaslWithPlain())
+            break;
+        coreNetwork(e)->sendNextCap();
+        break;
     case 902:  // ERR_NICKLOCKED
     case 903:  // RPL_SASLSUCCESS
-    case 904:  // ERR_SASLFAIL
     case 905:  // ERR_SASLTOOLONG
     case 906:  // ERR_SASLABORTED
     case 907:  // ERR_SASLALREADY
@@ -127,12 +132,17 @@ void CoreSessionEventProcessor::processIrcEventAuthenticate(IrcEvent* e)
     if (!checkParamCount(e, 1))
         return;
 
+    CoreNetwork* net = coreNetwork(e);
+
+    if (net->saslMechanism() == IrcCap::SaslMech::SCRAM_SHA_256) {
+        net->handleScramChallenge(e->params().at(0).toLatin1());
+        return;
+    }
+
     if (e->params().at(0) != "+") {
         qWarning() << "Invalid AUTHENTICATE" << e;
         return;
     }
-
-    CoreNetwork* net = coreNetwork(e);
 
     if (net->identityPtr()->sslCert().isNull()) {
         QString construct = net->saslAccount();
@@ -140,7 +150,8 @@ void CoreSessionEventProcessor::processIrcEventAuthenticate(IrcEvent* e)
         construct.append(net->saslAccount());
         construct.append(QChar(QChar::Null));
         construct.append(net->saslPassword());
-        QByteArray saslData = QByteArray(construct.toLatin1().toBase64());
+        // UTF-8, so non-Latin-1 account names and passwords work too
+        QByteArray saslData = QByteArray(construct.toUtf8().toBase64());
         saslData.prepend("AUTHENTICATE ");
         net->putRawLine(saslData);
     }

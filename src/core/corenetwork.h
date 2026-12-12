@@ -233,6 +233,13 @@ public slots:
      */
     bool handleStsCapability();
 
+    /// SASL mechanism in use for the current login (PLAIN, EXTERNAL, SCRAM-SHA-256)
+    QString saslMechanism() const { return _saslMechanism; }
+    /// Handles an AUTHENTICATE payload ("+" or base64) for SCRAM-SHA-256
+    void handleScramChallenge(const QByteArray& payload);
+    /// After a SASL failure: retries with PLAIN if SCRAM failed. Returns true if it did.
+    bool retrySaslWithPlain();
+
     /**
      * Asks the server (IRCv3 chathistory) for messages missed in a channel between
      * the last stored message and our (re)join, to fill the backlog gap.
@@ -572,6 +579,15 @@ private:
     quint16 _stsUpgradePort{0};
 
     QSet<QString> _historyBatches;
+
+    // SASL
+    QString _saslMechanism;
+    bool _saslScramFailed{false};
+    QByteArray _scramNonce;
+    QByteArray _scramClientFirstBare;
+    QByteArray _scramServerSignature;
+    QByteArray _scramBuffer;  // AUTHENTICATE payload chunks
+    void sendSaslPayload(const QByteArray& data);
     Server configuredServer() const;
 
     QTimer _pingTimer;
