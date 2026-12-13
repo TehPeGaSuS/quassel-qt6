@@ -20,6 +20,8 @@
 
 #include "chatitem.h"
 
+#include <QFontInfo>
+#include <QFontInfo>
 #include <QPainterPath>
 
 #include "avatarcache.h"
@@ -558,16 +560,89 @@ QString SenderChatItem::avatarUrl() const
     return data(ChatLineModel::AvatarUrlRole).toString();
 }
 
+qreal SenderChatItem::avatarSize() const
+{
+    // The chat font's size + 2 px, but never taller than the line
+    const int fontPx = QFontInfo(layout()->font()).pixelSize();
+    return qBound<qreal>(8, fontPx + 2, std::floor(height()));
+}
+
 qreal SenderChatItem::avatarSpace() const
 {
     if (avatarUrl().isEmpty())
         return 0;
-    return std::round(height()) + 4;
+    if (groupPos() == First)
+        return std::floor(2 * QFontMetricsF(layout()->font()).lineSpacing());
+    return avatarSize() + 4;
+}
+
+bool SenderChatItem::sameGroupAs(int otherRow) const
+{
+    if (!chatScene()->groupSenders() || otherRow < 0 || otherRow >= model()->rowCount())
+        return false;
+    const QModelIndex mine = model()->index(row(), ChatLineModel::SenderColumn);
+    const QModelIndex other = model()->index(otherRow, ChatLineModel::SenderColumn);
+    const auto type = (Message::Type)mine.data(MessageModel::TypeRole).toInt();
+    if (type != Message::Plain && type != Message::Notice)
+        return false;
+    return other.data(MessageModel::TypeRole).toInt() == type
+           && other.data(MessageModel::BufferIdRole).value<BufferId>() == mine.data(MessageModel::BufferIdRole).value<BufferId>()
+           && other.data(ChatLineModel::EditRole).toString() == mine.data(ChatLineModel::EditRole).toString();
+}
+
+SenderChatItem::GroupPos SenderChatItem::groupPos() const
+{
+    const bool withPrev = sameGroupAs(row() - 1);
+    const bool withNext = sameGroupAs(row() + 1);
+    if (withPrev)
+        return withNext ? Middle : Last;
+    return withNext ? First : Single;
+}
+
+QRectF SenderChatItem::avatarRectFor() const
+{
+    const GroupPos gp = groupPos();
+    if (gp == Middle || gp == Last) {
+        // Only the second line of a group shows the rest of the first line's avatar
+        if (row() < 1 || static_cast<SenderChatItem*>(chatScene()->chatLine(row() - 1)->senderItem())->groupPos() != First)
+            return {};
+        ChatLine* prev = chatScene()->chatLine(row() - 1);
+        QRectF r = static_cast<SenderChatItem*>(prev->senderItem())->avatarRectFor();
+        r.translate(0, -prev->height());
+        return r;
+    }
+    if (avatarUrl().isEmpty())
+        return {};
+    // Two lines tall for the first line of a group, top-aligned; else the font size + 2 px
+    const qreal size = gp == First ? std::floor(2 * QFontMetricsF(layout()->font()).lineSpacing()) - 4 : avatarSize();
+    const qreal textLeft = pos().x() + width() - qMin<qreal>(layout()->minimumWidth(), width());
+    const qreal left = qMax(pos().x(), textLeft - size - 4);
+    const qreal top = gp == First ? pos().y() + 2 : pos().y() + std::round((height() - size) / 2);
+    return QRectF(left + 1, top, size, size);
+}
+
+void SenderChatItem::paintGroupConnector(QPainter* painter, GroupPos gp) const
+{
+    // A WeeChat-like tree line at the right edge of the sender column
+    QColor c = QApplication::palette().color(QPalette::Text);
+    c.setAlphaF(0.45);
+    const qreal x = std::round(pos().x() + width() - 6) + 0.5;
+    const qreal top = pos().y();
+    const qreal mid = std::round(pos().y() + height() / 2) + 0.5;
+    const qreal bottom = gp == Last ? mid : pos().y() + height();
+    painter->save();
+    painter->setPen(QPen(c, 1));
+    painter->drawLine(QPointF(x, top), QPointF(x, bottom));
+    painter->drawLine(QPointF(x, mid), QPointF(x + 4, mid));
+    painter->restore();
 }
 
 void SenderChatItem::hoverMoveEvent(QGraphicsSceneHoverEvent* event)
 {
-    const QString url = avatarUrl();
+    QString url = avatarUrl();
+    const GroupPos gp = groupPos();
+    if ((gp == Middle || gp == Last) && !_avatarRect.isNull())
+        url = static_cast<SenderChatItem*>(chatScene()->chatLine(row() - 1)->senderItem())->avatarUrl();
     if (!url.isEmpty() && _avatarRect.contains(event->pos()))
         AvatarCache::instance()->showPopup(url, event->screenPos());
     else
@@ -588,15 +663,17 @@ void SenderChatItem::paint(QPainter* painter, const QStyleOptionGraphicsItem* op
     painter->setClipRect(boundingRect());
     paintBackground(painter);
 
-    // Small round avatar right in front of the nick (the nick is right-aligned)
-    _avatarRect = QRectF();
-    const QString url = avatarUrl();
-    if (!url.isEmpty()) {
-        const qreal space = avatarSpace();
-        const qreal size = qMax<qreal>(8, space - 6);
+    // Small round avatar right in front of the nick (the nick is right-aligned). A group of
+    // messages gets one avatar two lines tall, drawn half by each of its first two lines.
+    const GroupPos gp = groupPos();
+    _avatarRect = avatarRectFor();
+    QString url = avatarUrl();
+    if (gp == Middle || gp == Last)
+        url = _avatarRect.isNull() ? QString() : static_cast<SenderChatItem*>(chatScene()->chatLine(row() - 1)->senderItem())->avatarUrl();
+    if (!url.isEmpty() && !_avatarRect.isNull()) {
+        const qreal space = gp == First ? _avatarRect.width() + 4 : avatarSpace();
         const qreal textLeft = pos().x() + width() - qMin<qreal>(layout()->minimumWidth(), width());
-        const qreal left = qMax(pos().x(), textLeft - space);
-        _avatarRect = QRectF(left + 1, pos().y() + (height() - size) / 2, size, size);
+        const qreal left = _avatarRect.left() - 1;
         const QPixmap pm = AvatarCache::instance()->pixmap(url);
         if (!pm.isNull()) {
             painter->save();
@@ -609,11 +686,19 @@ void SenderChatItem::paint(QPainter* painter, const QStyleOptionGraphicsItem* op
             painter->restore();
         }
         // A nick too long for the column must not run over the avatar
-        if (textLeft < left + space) {
+        if (gp != Middle && gp != Last && textLeft < left + space) {
             QRectF textClip = boundingRect();
             textClip.setLeft(left + space);
             painter->setClipRect(textClip);
         }
+    }
+
+    if (gp == Middle || gp == Last) {
+        // Same sender as the line above: a connector instead of the nick
+        painter->setClipRect(boundingRect());
+        paintGroupConnector(painter, gp);
+        painter->restore();
+        return;
     }
 
     qreal layoutWidth = layout()->minimumWidth();

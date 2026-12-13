@@ -21,6 +21,9 @@
 #include "chatline.h"
 
 #include <QAbstractItemModel>
+#include <QApplication>
+#include <QPen>
+#include <cmath>
 #include <QDateTime>
 #include <QGraphicsSceneMouseEvent>
 #include <QGraphicsSceneHoverEvent>
@@ -241,6 +244,17 @@ void ChatLine::paint(QPainter* painter, const QStyleOptionGraphicsItem* option, 
     timestampItem()->paint(painter, option, widget);
     senderItem()->paint(painter, option, widget);
     contentsItem()->paint(painter, option, widget);
+
+    // WeeChat-style line between the sender and message columns
+    if (chatScene()->showColumnSeparator()) {
+        QColor c = QApplication::palette().color(QPalette::Text);
+        c.setAlphaF(0.2);
+        const qreal x = std::round((senderItem()->pos().x() + senderItem()->width() + contentsItem()->pos().x()) / 2) + 0.5;
+        painter->save();
+        painter->setPen(QPen(c, 1));
+        painter->drawLine(QPointF(x, 0), QPointF(x, height()));
+        painter->restore();
+    }
 }
 
 // We need to dispatch all mouse-related events to the appropriate (mouse grabbing) ChatItem

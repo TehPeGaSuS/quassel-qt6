@@ -48,6 +48,8 @@ class ChatScene : public QGraphicsScene
 
 public:
     bool showAvatars() const { return _showAvatars; }
+    bool groupSenders() const { return _groupSenders; }
+    bool showColumnSeparator() const { return _showColumnSeparator; }
     enum CutoffMode
     {
         CutoffLeft,
@@ -266,6 +268,8 @@ private:
     qreal _autoSenderWidth{0};
     int _autoFitSenderMaxChars{16};
     bool _showAvatars{true};
+    bool _groupSenders{true};
+    bool _showColumnSeparator{true};
     CutoffMode _cutoffMode;
     /// Whether to re-add hidden brackets around sender for all message types
     bool _alwaysBracketSender;

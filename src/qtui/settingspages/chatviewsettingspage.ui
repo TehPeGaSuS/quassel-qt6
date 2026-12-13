@@ -169,6 +169,41 @@
     </widget>
    </item>
    <item>
+    <widget class="QCheckBox" name="groupSenderLines">
+     <property name="toolTip">
+      <string>When someone sends several messages in a row, show their nick only on the first one and a connector line on the others, like WeeChat</string>
+     </property>
+     <property name="text">
+      <string>Group consecutive messages from the same sender</string>
+     </property>
+     <property name="checked">
+      <bool>true</bool>
+     </property>
+     <property name="defaultValue" stdset="0">
+      <bool>true</bool>
+     </property>
+     <property name="settingsKey" stdset="0">
+      <string notr="true">GroupSenderLines</string>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QCheckBox" name="showColumnSeparator">
+     <property name="text">
+      <string>Show a line between nicknames and messages</string>
+     </property>
+     <property name="checked">
+      <bool>true</bool>
+     </property>
+     <property name="defaultValue" stdset="0">
+      <bool>true</bool>
+     </property>
+     <property name="settingsKey" stdset="0">
+      <string notr="true">ShowColumnSeparator</string>
+     </property>
+    </widget>
+   </item>
+   <item>
     <layout class="QHBoxLayout" name="horizontalLayout_2">
      <item>
       <widget class="QLabel" name="label">

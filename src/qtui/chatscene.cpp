@@ -146,6 +146,10 @@ ChatScene::ChatScene(QAbstractItemModel* model, QString idString, qreal width, C
 
     _showAvatars = defaultSettings.value("ShowSenderAvatars", true).toBool();
     defaultSettings.notify("ShowSenderAvatars", this, &ChatScene::showAvatarsChanged);
+    _groupSenders = defaultSettings.value("GroupSenderLines", true).toBool();
+    defaultSettings.notify("GroupSenderLines", this, &ChatScene::showAvatarsChanged);
+    _showColumnSeparator = defaultSettings.value("ShowColumnSeparator", true).toBool();
+    defaultSettings.notify("ShowColumnSeparator", this, &ChatScene::showAvatarsChanged);
     connect(AvatarCache::instance(), &AvatarCache::avatarLoaded, this, [this]() { update(); });
 
     _clickTimer.setInterval(QApplication::doubleClickInterval());
@@ -452,7 +456,12 @@ void ChatScene::rowsInserted(const QModelIndex& index, int start, int end)
     }
 
     if (_autoFitColumns)
-        measureColumns(start, end);
+        measureColumns(qMax(0, start - 1), end);
+    // The lines next to new ones may join or leave a sender group
+    if (start > 0)
+        _lines[start - 1]->update();
+    if (end + 1 < _lines.count())
+        _lines[end + 1]->update();
 
     // update selection
     if (_selectionStart >= 0) {
@@ -1423,6 +1432,8 @@ void ChatScene::showAvatarsChanged()
 {
     ChatViewSettings settings;
     _showAvatars = settings.value("ShowSenderAvatars", true).toBool();
+    _groupSenders = settings.value("GroupSenderLines", true).toBool();
+    _showColumnSeparator = settings.value("ShowColumnSeparator", true).toBool();
     if (_autoFitColumns)
         remeasureColumns();
     update();

@@ -204,8 +204,17 @@ public:
     //! Extra width an avatar needs in front of the nick (0 if this line has none or they're off)
     qreal avatarSpace() const;
 
+    //! Position in a run of consecutive messages from the same sender (WeeChat-style grouping)
+    enum GroupPos { Single, First, Middle, Last };
+    GroupPos groupPos() const;
+    //! Where this line's avatar goes, in line coordinates (a group's avatar is two lines tall)
+    QRectF avatarRectFor() const;
+
 private:
     QString avatarUrl() const;
+    qreal avatarSize() const;
+    bool sameGroupAs(int otherRow) const;
+    void paintGroupConnector(QPainter* painter, GroupPos pos) const;
     QRectF _avatarRect;  //!< where the avatar was last drawn, in line coordinates
 };
 
