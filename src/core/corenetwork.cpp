@@ -2331,12 +2331,14 @@ void CoreNetwork::monitorRemove(const QStringList& nicks)
 
 void CoreNetwork::monitorClear()
 {
+    const QStringList list = monitorList();
     setMonitorList({});
     _monitorSeen.clear();
     _monitorOnline.clear();
     _monitorAnnounce.clear();
-    if (isConnected() && supports("MONITOR"))
-        putRawLine(serverEncode(QStringLiteral("MONITOR C")), true);
+    // Only our nicks: MONITOR C would also drop what other clients of a shared bouncer connection watch
+    if (isConnected() && supports("MONITOR") && !list.isEmpty())
+        sendMonitor('-', list);
     monitorInfo(tr("The watch list is now empty."));
 }
 
@@ -2362,9 +2364,17 @@ void CoreNetwork::monitorShowList()
         monitorInfo(tr("  online: %1").arg(online.join(", ")));
     if (!offline.isEmpty())
         monitorInfo(tr("  offline: %1").arg(offline.join(", ")));
-    if (!unknown.isEmpty())
-        monitorInfo(isConnected() ? tr("  waiting for the server: %1").arg(unknown.join(", "))
-                                  : tr("  unknown (not connected): %1").arg(unknown.join(", ")));
+    if (!unknown.isEmpty()) {
+        if (isConnected() && supports("MONITOR")) {
+            monitorInfo(tr("  waiting for the server: %1").arg(unknown.join(", ")));
+            for (const QString& nick : unknown)
+                _monitorAnnounce.insert(nick.toLower());
+            putRawLine(serverEncode(QStringLiteral("MONITOR S")), true);
+        }
+        else {
+            monitorInfo(tr("  unknown (not connected): %1").arg(unknown.join(", ")));
+        }
+    }
 }
 
 void CoreNetwork::syncMonitorList()
@@ -2386,15 +2396,22 @@ void CoreNetwork::syncMonitorList()
         list = list.mid(0, limit);
     }
     sendMonitor('+', list);
+    // Behind a bouncer the server may already watch them (no reply to a duplicate +): ask for the status
+    putRawLine(serverEncode(QStringLiteral("MONITOR S")), true);
 }
 
 void CoreNetwork::handleMonitorStatus(const QStringList& targets, bool online)
 {
+    QSet<QString> ours;
+    for (const QString& nick : monitorList())
+        ours.insert(nick.toLower());
     for (const QString& target : targets) {
         const QString nick = nickFromMask(target);
         if (nick.isEmpty() || isMyNick(nick))
             continue;
         const QString lower = nick.toLower();
+        if (!ours.contains(lower))
+            continue;  // watched by someone else on a shared bouncer connection
         const bool firstReport = !_monitorSeen.contains(lower);
         const bool wasOnline = _monitorOnline.contains(lower);
         const bool announce = _monitorAnnounce.remove(lower);
