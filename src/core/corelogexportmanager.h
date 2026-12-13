@@ -48,7 +48,7 @@ public slots:
     void requestStartExport(const QVariantMap& params) override;
     void requestCancelExport(const QString& id) override;
     void requestDeleteExport(const QString& id) override;
-    QByteArray requestChunk(const QString& id, qint64 offset) override;
+    QByteArray requestChunk(const QString& id, int index) override;
 
 private slots:
     void onJobProgress(int percent);

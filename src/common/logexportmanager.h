@@ -36,8 +36,8 @@
  * (setExports, broadcast to every client). Clients download a finished export in chunks
  * (requestChunk → receiveChunk, answered only to the asking client).
  *
- * Each entry of exports() is a QVariantMap:
- *   id (QString), title (QString), created (qint64, ms since epoch, UTC), size (qint64, bytes),
+ * Each entry of exports() is a QVariantMap. Only types the Quassel protocol can carry (no qint64):
+ *   id (QString), title (QString), created (QDateTime, UTC), size (QString: bytes, decimal),
  *   state ("running", "ready", "failed", "cancelled"), progress (int, 0-100), error (QString)
  *
  * Requires Quassel::Feature::LogExport on both sides.
@@ -52,6 +52,7 @@ public:
 
     QVariantList exports() const { return _exports; }
     QVariantMap exportInfo(const QString& id) const;
+    static qint64 exportSize(const QVariantMap& entry) { return entry.value("size").toString().toLongLong(); }
 
     //! Bytes per download chunk
     static constexpr int ChunkSize = 256 * 1024;
@@ -65,22 +66,22 @@ public slots:
      * Starts an export. params:
      *   scope: "all", "network" or "buffer"
      *   ids: QVariantList of network or buffer ids (ints) for "network"/"buffer"
-     *   from, to: qint64 ms since epoch (UTC), 0 = no limit
+     *   from, to: QDateTime (absent or invalid = no limit)
      *   title: QString shown in the list
      */
     virtual void requestStartExport(const QVariantMap& params) { REQUEST(ARG(params)) }
     virtual void requestCancelExport(const QString& id) { REQUEST(ARG(id)) }
     virtual void requestDeleteExport(const QString& id) { REQUEST(ARG(id)) }
-    //! Returns up to ChunkSize bytes of a finished export from offset; empty = end (or error)
-    virtual QByteArray requestChunk(const QString& id, qint64 offset)
+    //! Returns chunk number \p index (ChunkSize bytes each) of a finished export; empty = end (or error)
+    virtual QByteArray requestChunk(const QString& id, int index)
     {
-        REQUEST(ARG(id), ARG(offset))
+        REQUEST(ARG(id), ARG(index))
         return {};
     }
-    virtual void receiveChunk(const QString& id, qint64 offset, const QByteArray& data)
+    virtual void receiveChunk(const QString& id, int index, const QByteArray& data)
     {
         Q_UNUSED(id)
-        Q_UNUSED(offset)
+        Q_UNUSED(index)
         Q_UNUSED(data)
     }
 

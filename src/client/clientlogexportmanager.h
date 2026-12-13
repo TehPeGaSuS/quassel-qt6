@@ -42,7 +42,7 @@ public:
     QString downloadingId() const { return _downloadId; }
 
 public slots:
-    void receiveChunk(const QString& id, qint64 offset, const QByteArray& data) override;
+    void receiveChunk(const QString& id, int index, const QByteArray& data) override;
 
 signals:
     void downloadProgress(const QString& id, qint64 received, qint64 total);
@@ -56,4 +56,5 @@ private:
     QFile _file;
     qint64 _total{0};
     qint64 _received{0};
+    int _nextChunk{0};
 };

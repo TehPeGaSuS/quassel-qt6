@@ -112,7 +112,8 @@ void CoreLogExportManager::load()
         file.close();
         const QString id = info.completeBaseName();
         entry["id"] = id;
-        entry["created"] = entry.value("created").toLongLong();
+        entry["created"] = QDateTime::fromMSecsSinceEpoch(qint64(entry.value("created").toDouble()), QTimeZone::UTC);
+        entry["progress"] = entry.value("state").toString() == "ready" ? 100 : 0;
         if (entry.value("state").toString() == "running") {
             // The core stopped while this was being built
             QFile::remove(archivePath(id) + ".part");
@@ -120,11 +121,11 @@ void CoreLogExportManager::load()
             entry["error"] = tr("Interrupted by a core restart");
             saveMeta(entry);
         }
-        entry["size"] = QFileInfo(archivePath(id)).size();
+        entry["size"] = QString::number(QFileInfo(archivePath(id)).size());
         list << entry;
     }
     std::sort(list.begin(), list.end(), [](const QVariant& a, const QVariant& b) {
-        return a.toMap().value("created").toLongLong() > b.toMap().value("created").toLongLong();
+        return a.toMap().value("created").toDateTime() > b.toMap().value("created").toDateTime();
     });
     initSetExports(list);
 }
@@ -135,6 +136,8 @@ void CoreLogExportManager::saveMeta(const QVariantMap& entry) const
     QVariantMap meta = entry;
     meta.remove("id");
     meta.remove("progress");
+    meta.remove("size");
+    meta["created"] = entry.value("created").toDateTime().toMSecsSinceEpoch();
     QFile file(metaPath(entry.value("id").toString()));
     if (file.open(QIODevice::WriteOnly | QIODevice::Truncate))
         file.write(QJsonDocument(QJsonObject::fromVariantMap(meta)).toJson(QJsonDocument::Compact));
@@ -163,8 +166,8 @@ void CoreLogExportManager::reportError(const QString& text)
     const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     QVariantMap entry{{"id", id},
                       {"title", tr("Export")},
-                      {"created", QDateTime::currentMSecsSinceEpoch()},
-                      {"size", qint64(0)},
+                      {"created", QDateTime::currentDateTimeUtc()},
+                      {"size", QStringLiteral("0")},
                       {"state", QStringLiteral("failed")},
                       {"progress", 0},
                       {"error", text}};
@@ -186,7 +189,7 @@ void CoreLogExportManager::requestStartExport(const QVariantMap& params)
     }
     qint64 used = 0;
     for (const QVariant& item : _exports)
-        used += item.toMap().value("size").toLongLong();
+        used += exportSize(item.toMap());
     if (used >= maxBytesPerUser()) {
         reportError(tr("Your exports use too much space on the core (limit %1 MB); delete some first").arg(maxBytesPerUser() / (1024 * 1024)));
         return;
@@ -218,11 +221,8 @@ void CoreLogExportManager::requestStartExport(const QVariantMap& params)
     for (const NetworkInfo& net : Core::networks(_user))
         networkNames.insert(net.networkId.toInt(), net.networkName);
 
-    QDateTime from, to;
-    if (params.value("from").toLongLong() > 0)
-        from = QDateTime::fromMSecsSinceEpoch(params.value("from").toLongLong(), QTimeZone::UTC);
-    if (params.value("to").toLongLong() > 0)
-        to = QDateTime::fromMSecsSinceEpoch(params.value("to").toLongLong(), QTimeZone::UTC);
+    const QDateTime from = params.value("from").toDateTime();
+    const QDateTime to = params.value("to").toDateTime();
 
     if (!QDir().mkpath(exportDir())) {
         reportError(tr("The core can't create its export folder"));
@@ -235,8 +235,8 @@ void CoreLogExportManager::requestStartExport(const QVariantMap& params)
         title = tr("Logs");
     QVariantMap entry{{"id", id},
                       {"title", title},
-                      {"created", QDateTime::currentMSecsSinceEpoch()},
-                      {"size", qint64(0)},
+                      {"created", QDateTime::currentDateTimeUtc()},
+                      {"size", QStringLiteral("0")},
                       {"state", QStringLiteral("running")},
                       {"progress", 0},
                       {"error", QString()}};
@@ -276,7 +276,7 @@ void CoreLogExportManager::onJobFinished(bool ok, const QString& error)
         return;
     const QString part = archivePath(id) + ".part";
     if (ok && QFile::rename(part, archivePath(id))) {
-        updateEntry(id, {{"state", QStringLiteral("ready")}, {"progress", 100}, {"size", QFileInfo(archivePath(id)).size()}});
+        updateEntry(id, {{"state", QStringLiteral("ready")}, {"progress", 100}, {"size", QString::number(QFileInfo(archivePath(id)).size())}});
         return;
     }
     QFile::remove(part);
@@ -310,25 +310,25 @@ void CoreLogExportManager::requestDeleteExport(const QString& id)
     setExports(list);
 }
 
-QByteArray CoreLogExportManager::requestChunk(const QString& id, qint64 offset)
+QByteArray CoreLogExportManager::requestChunk(const QString& id, int index)
 {
     // Only finished exports listed for this user; ids never contain path separators
     const QVariantMap entry = exportInfo(id);
-    if (entry.isEmpty() || entry.value("state").toString() != "ready" || offset < 0)
+    if (entry.isEmpty() || entry.value("state").toString() != "ready" || index < 0)
         return {};
     QFile file(archivePath(id));
-    if (!file.open(QIODevice::ReadOnly) || !file.seek(offset))
+    if (!file.open(QIODevice::ReadOnly) || !file.seek(qint64(index) * ChunkSize))
         return {};
     return file.read(ChunkSize);
 }
 
 void CoreLogExportManager::cleanup()
 {
-    const qint64 cutoff = QDateTime::currentMSecsSinceEpoch() - qint64(keepDays()) * 24 * 60 * 60 * 1000;
+    const QDateTime cutoff = QDateTime::currentDateTimeUtc().addDays(-keepDays());
     QStringList expired;
     for (const QVariant& item : _exports) {
         const QVariantMap map = item.toMap();
-        if (map.value("state").toString() != "running" && map.value("created").toLongLong() < cutoff)
+        if (map.value("state").toString() != "running" && map.value("created").toDateTime() < cutoff)
             expired << map.value("id").toString();
     }
     for (const QString& id : expired)

@@ -50,10 +50,11 @@ bool ClientLogExportManager::startDownload(const QString& id, const QString& pat
     }
     _downloadId = id;
     _targetPath = path;
-    _total = entry.value("size").toLongLong();
+    _total = exportSize(entry);
     _received = 0;
+    _nextChunk = 0;
     emit downloadProgress(_downloadId, 0, _total);
-    requestChunk(_downloadId, 0);
+    requestChunk(_downloadId, _nextChunk);
     return true;
 }
 
@@ -68,9 +69,9 @@ void ClientLogExportManager::cancelDownload()
     emit downloadFinished(id, false, tr("Cancelled"));
 }
 
-void ClientLogExportManager::receiveChunk(const QString& id, qint64 offset, const QByteArray& data)
+void ClientLogExportManager::receiveChunk(const QString& id, int index, const QByteArray& data)
 {
-    if (id != _downloadId || offset != _received)
+    if (id != _downloadId || index != _nextChunk)
         return;  // a reply for a cancelled or older download
     if (data.isEmpty()) {
         if (_received >= _total)
@@ -84,11 +85,12 @@ void ClientLogExportManager::receiveChunk(const QString& id, qint64 offset, cons
         return;
     }
     _received += data.size();
+    ++_nextChunk;
     emit downloadProgress(_downloadId, _received, _total);
     if (_received >= _total)
         finishDownload(true, {});
     else
-        requestChunk(_downloadId, _received);  // one chunk at a time, so the connection stays usable
+        requestChunk(_downloadId, _nextChunk);  // one chunk at a time, so the connection stays usable
 }
 
 void ClientLogExportManager::finishDownload(bool ok, const QString& error)

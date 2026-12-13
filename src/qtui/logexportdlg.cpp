@@ -155,8 +155,8 @@ void LogExportDlg::refresh()
         auto* row = new QTreeWidgetItem(_list);
         row->setData(0, Qt::UserRole, entry.value("id"));
         row->setText(0, entry.value("title").toString());
-        row->setText(1, locale.toString(QDateTime::fromMSecsSinceEpoch(entry.value("created").toLongLong()).toLocalTime(), QLocale::ShortFormat));
-        const qint64 size = entry.value("size").toLongLong();
+        row->setText(1, locale.toString(entry.value("created").toDateTime().toLocalTime(), QLocale::ShortFormat));
+        const qint64 size = LogExportManager::exportSize(entry);
         row->setText(2, size > 0 ? locale.formattedDataSize(size) : QString());
         row->setText(3, stateText(entry));
         row->setToolTip(3, entry.value("error").toString());
@@ -253,8 +253,8 @@ bool LogExportDlg::startExport(QWidget* parent, const QString& scope, const QVar
         if (first > last)
             std::swap(first, last);
         // Local days: from the start of the first to the end of the last
-        params["from"] = QDateTime(first, QTime(0, 0)).toMSecsSinceEpoch();
-        params["to"] = QDateTime(last.addDays(1), QTime(0, 0)).toMSecsSinceEpoch() - 1;
+        params["from"] = QDateTime(first, QTime(0, 0)).toUTC();
+        params["to"] = QDateTime(last.addDays(1), QTime(0, 0)).addMSecs(-1).toUTC();
         params["title"] = tr("%1, %2 to %3")
                               .arg(params["title"].toString(),
                                    QLocale().toString(first, QLocale::ShortFormat),
@@ -277,7 +277,7 @@ void LogExportDlg::onDownload()
     if (entry.value("state").toString() != "ready" || manager->isDownloading())
         return;
 
-    const QString created = QDateTime::fromMSecsSinceEpoch(entry.value("created").toLongLong()).toLocalTime().toString("yyyy-MM-dd");
+    const QString created = entry.value("created").toDateTime().toLocalTime().toString("yyyy-MM-dd");
     QString dir = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
     if (dir.isEmpty())
         dir = QDir::homePath();
