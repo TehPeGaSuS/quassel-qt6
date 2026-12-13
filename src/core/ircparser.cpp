@@ -175,11 +175,22 @@ void IrcParser::processNetworkIncoming(NetworkDataEvent* e)
 
     // IRCv3 bot mode: remember it as the user mode named by ISUPPORT BOT=, so clients need no
     // protocol change (older ones just show the mode letter)
-    if (tags.contains(IrcTags::BOT)) {
+    // The tag is the reliable signal: servers with bot mode tag every message a bot sends, so a
+    // message without it means "not a bot" (WHO flags can carry letters from other server modules).
+    if (net->capEnabled(IrcCap::MESSAGE_TAGS) && !net->support("BOT").isEmpty()
+        && (cmd.compare("PRIVMSG", Qt::CaseInsensitive) == 0 || cmd.compare("NOTICE", Qt::CaseInsensitive) == 0)) {
         const QString botMode = net->support("BOT").left(1);
-        IrcUser* ircuser = botMode.isEmpty() ? nullptr : net->ircUser(prefix);
-        if (ircuser && !ircuser->userModes().contains(botMode))
-            ircuser->addUserModes(botMode);
+        IrcUser* ircuser = net->ircUser(prefix);
+        if (ircuser && !net->isMyNick(ircuser->nick())) {
+            const bool bot = tags.contains(IrcTags::BOT);
+            // Replayed history (bouncer playback, chathistory) comes in a batch and may have lost
+            // the tag: only live lines can clear the mark
+            const bool replayed = tags.contains(IrcTagKey{"", "batch", false});
+            if (bot && !ircuser->userModes().contains(botMode))
+                ircuser->addUserModes(botMode);
+            else if (!bot && !replayed && ircuser->userModes().contains(botMode))
+                ircuser->removeUserModes(botMode);
+        }
     }
 
     QList<Event*> events;
