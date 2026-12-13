@@ -512,6 +512,9 @@ public:
     void handleMonitorListFull(const QStringList& nicks);
     //! ISUPPORT announced MONITOR (also repeated by bouncers after reconnecting to the server)
     void monitorSupportAnnounced();
+    //! Queue a background request (lower priority than anything the user sends)
+    void putBulkLine(const QByteArray& s);
+    bool bulkTokenAvailable() const;
 
 private:
     //! Per-user source address / IPv6 only (UpstreamPolicy): connect once the server name is resolved
@@ -711,6 +714,7 @@ private:
     quint32 _burstSize;           /// Size of the token bucket
     quint32 _tokenBucket;         /// The virtual bucket that holds the tokens
     QList<QByteArray> _msgQueue;  /// Queue of messages waiting to be sent
+    QList<QByteArray> _bulkQueue;  /// Background requests, sent after _msgQueue with a token kept spare
     bool _skipMessageRates;       /// If true, skip all message rate limits
 
     QString _requestedUserModes;  // 2 strings separated by a '-' character. first part are requested modes to add, the second to remove

@@ -523,6 +523,7 @@ void CoreNetwork::disconnectFromIrc(bool requested, const QString& reason, bool 
     }
     disablePingTimeout();
     _msgQueue.clear();
+    _bulkQueue.clear();
     if (_metricsServer) {
         _metricsServer->messageQueue(userId(), 0);
     }
@@ -627,6 +628,25 @@ void CoreNetwork::putRawLine(const QByteArray& s, bool prepend)
             _metricsServer->messageQueue(userId(), _msgQueue.size());
         }
     }
+}
+
+void CoreNetwork::putBulkLine(const QByteArray& s)
+{
+    // Background requests (MODE after joining, WHO rounds, avatar and history lookups) only use a
+    // spare token: there's always one left for what the user sends, which never waits behind them
+    if (_msgQueue.isEmpty() && _bulkQueue.isEmpty() && bulkTokenAvailable()) {
+        writeToSocket(s);
+        return;
+    }
+    _bulkQueue.append(s);
+    if (_skipMessageRates && !_tokenBucketTimer.isActive())
+        _tokenBucketTimer.start(100);
+}
+
+bool CoreNetwork::bulkTokenAvailable() const
+{
+    // Keep one token for the user, unless the burst is a single message (then nothing would go)
+    return _skipMessageRates || _tokenBucket > (_burstSize > 1 ? 1 : 0);
 }
 
 void CoreNetwork::putCmd(const QString& cmd, const QList<QByteArray>& params, const QByteArray& prefix, const QHash<IrcTagKey, QString>& tags, bool prepend)
@@ -865,6 +885,7 @@ void CoreNetwork::onSocketDisconnected()
 {
     disablePingTimeout();
     _msgQueue.clear();
+    _bulkQueue.clear();
     if (_metricsServer) {
         _metricsServer->messageQueue(userId(), 0);
     }
@@ -1289,7 +1310,7 @@ void CoreNetwork::updateRateLimiting(bool forceUnlimited)
         if (_skipMessageRates) {
             // If the message queue already contains messages, they need sent before disabling the
             // timer.  Set the timer to a rapid pace and let it disable itself.
-            if (!_msgQueue.isEmpty()) {
+            if (!_msgQueue.isEmpty() || !_bulkQueue.isEmpty()) {
                 qDebug() << "Outgoing message queue contains messages while disabling rate "
                             "limiting.  Sending remaining queued messages...";
                 // Promptly run the timer again to clear the messages.  Rate limiting is disabled,
@@ -1792,7 +1813,7 @@ void CoreNetwork::sendAutoWho()
             // See http://faerion.sourceforge.net/doc/irc/whox.var
             // And https://github.com/quakenet/snircd/blob/master/doc/readme.who
             // And https://github.com/hexchat/hexchat/blob/57478b65758e6b697b1d82ce21075e74aa475efc/src/common/proto-irc.c#L752
-            putRawLine(serverEncode(
+            putBulkLine(serverEncode(
                 QString("WHO %1 n%chtsunfra,%2")
                     .arg(chanOrNick, QString::number(IrcCap::ACCOUNT_NOTIFY_WHOX_NUM))
             ));
@@ -1804,7 +1825,7 @@ void CoreNetwork::sendAutoWho()
             // hostmask, etc.  There's nothing we can do about that :(
             //
             // See https://tools.ietf.org/html/rfc1459#section-4.5.1
-            putRawLine(serverEncode(QString("WHO %1").arg(chanOrNick)));
+            putBulkLine(serverEncode(QString("WHO %1").arg(chanOrNick)));
         }
         break;
     }
@@ -1867,7 +1888,7 @@ void CoreNetwork::onSslErrors(const QList<QSslError>& sslErrors)
 void CoreNetwork::checkTokenBucket()
 {
     if (_skipMessageRates) {
-        if (_msgQueue.empty()) {
+        if (_msgQueue.empty() && _bulkQueue.empty()) {
             // Message queue emptied; stop the timer and bail out
             _tokenBucketTimer.stop();
             return;
@@ -1893,6 +1914,9 @@ void CoreNetwork::fillBucketAndProcessQueue()
             _metricsServer->messageQueue(userId(), _msgQueue.size());
         }
     }
+    // Background requests only when the user's queue is empty, keeping one token spare
+    while (_msgQueue.empty() && !_bulkQueue.empty() && bulkTokenAvailable())
+        writeToSocket(_bulkQueue.takeFirst());
 }
 
 void CoreNetwork::writeToSocket(const QByteArray& data)
@@ -2122,7 +2146,7 @@ void CoreNetwork::requestMissedHistory(const QString& channel, const QDateTime& 
     if (limit <= 0 || limit > 1000)
         limit = 1000;
 
-    putRawLine(serverEncode(QStringLiteral("CHATHISTORY BETWEEN %1 timestamp=%2 timestamp=%3 %4")
+    putBulkLine(serverEncode(QStringLiteral("CHATHISTORY BETWEEN %1 timestamp=%2 timestamp=%3 %4")
                                 .arg(channel, since.toString(Qt::ISODateWithMs), until.toString(Qt::ISODateWithMs))
                                 .arg(limit)));
 }
@@ -2582,7 +2606,7 @@ QString CoreNetwork::avatarFor(const QString& nick, bool request)
         return *it;
     if (request && isConnected() && !nick.isEmpty() && !support("METADATA").isNull() && !_avatarRequested.contains(key)) {
         _avatarRequested.insert(key);
-        putRawLine(serverEncode(QStringLiteral("METADATA %1 GET avatar").arg(nick)));
+        putBulkLine(serverEncode(QStringLiteral("METADATA %1 GET avatar").arg(nick)));
     }
     return {};
 }
