@@ -41,4 +41,11 @@ namespace IrcTags
      * https://ircv3.net/specs/extensions/server-time-3.2.html
      */
     const IrcTagKey SERVER_TIME = IrcTagKey{"", "time", false};
+
+    /**
+     * Sent by a bot (user mode named by ISUPPORT BOT=)
+     *
+     * https://ircv3.net/specs/extensions/bot-mode
+     */
+    const IrcTagKey BOT = IrcTagKey{"", "bot", false};
 }

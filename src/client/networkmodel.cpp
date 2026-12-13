@@ -577,6 +577,7 @@ QString QueryBufferItem::toolTip(int column) const
             addRow(NetworkItem::escapeHTML(tr("Away message"), true), awayMessageHTML, true);
         }
         addRow(tr("Realname"), NetworkItem::escapeHTML(_ircUser->realName()), !_ircUser->realName().isEmpty());
+    addRow(tr("Bot"), tr("Yes (IRCv3 bot mode)"), _ircUser && _ircUser->isBot());
         // suserHost may return "<nick> is available for help", which should be translated.
         // See https://www.alien.net.au/irc/irc2numerics.html
         if (_ircUser->suserHost().endsWith("available for help")) {
@@ -1044,6 +1045,9 @@ IrcUserItem::IrcUserItem(IrcUser* ircUser, AbstractTreeItem* parent)
     connect(ircUser, &IrcUser::quited, this, &IrcUserItem::ircUserQuited);
     connect(ircUser, &IrcUser::nickSet, this, [this]() { emit dataChanged(); });
     connect(ircUser, &IrcUser::awaySet, this, [this]() { emit dataChanged(); });
+    connect(ircUser, &IrcUser::userModesSet, this, [this]() { emit dataChanged(); });
+    connect(ircUser, &IrcUser::userModesAdded, this, [this]() { emit dataChanged(); });
+    connect(ircUser, &IrcUser::userModesRemoved, this, [this]() { emit dataChanged(); });
 }
 
 QStringList IrcUserItem::propertyOrder() const
@@ -1071,6 +1075,8 @@ QVariant IrcUserItem::data(int column, int role) const
         return QVariant::fromValue(_ircUser.data());
     case NetworkModel::UserAwayRole:
         return (bool)_ircUser ? _ircUser->isAway() : false;
+    case NetworkModel::UserBotRole:
+        return (bool)_ircUser ? _ircUser->isBot() : false;
     default:
         return PropertyMapItem::data(column, role);
     }
@@ -1113,6 +1119,7 @@ QString IrcUserItem::toolTip(int column) const
         addRow(NetworkItem::escapeHTML(tr("Away message"), true), awayMessageHTML, true);
     }
     addRow(tr("Realname"), NetworkItem::escapeHTML(_ircUser->realName()), !_ircUser->realName().isEmpty());
+    addRow(tr("Bot"), tr("Yes (IRCv3 bot mode)"), _ircUser && _ircUser->isBot());
 
     // suserHost may return "<nick> is available for help", which should be translated.
     // See https://www.alien.net.au/irc/irc2numerics.html

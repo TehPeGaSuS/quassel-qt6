@@ -392,3 +392,9 @@ void IrcUser::setLastSpokenTo(BufferId buffer, const QDateTime& time)
     _lastSpokenTo[buffer] = time;
     emit lastSpokenToUpdated(buffer, time);
 }
+
+bool IrcUser::isBot() const
+{
+    const QString botMode = network() ? network()->support("BOT").left(1) : QString();
+    return !botMode.isEmpty() && userModes().contains(botMode);
+}

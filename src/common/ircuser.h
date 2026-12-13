@@ -87,6 +87,8 @@ public:
     inline Network* network() const { return _network; }
 
     inline QString userModes() const { return _userModes; }
+    //! IRCv3 bot mode: has the user mode named by the network's ISUPPORT BOT=
+    bool isBot() const;
 
     QStringList channels() const;
 

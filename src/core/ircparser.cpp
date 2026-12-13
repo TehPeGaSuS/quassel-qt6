@@ -173,6 +173,15 @@ void IrcParser::processNetworkIncoming(NetworkDataEvent* e)
         // See https://ircv3.net/specs/extensions/account-tag-3.2
     }
 
+    // IRCv3 bot mode: remember it as the user mode named by ISUPPORT BOT=, so clients need no
+    // protocol change (older ones just show the mode letter)
+    if (tags.contains(IrcTags::BOT)) {
+        const QString botMode = net->support("BOT").left(1);
+        IrcUser* ircuser = botMode.isEmpty() ? nullptr : net->ircUser(prefix);
+        if (ircuser && !ircuser->userModes().contains(botMode))
+            ircuser->addUserModes(botMode);
+    }
+
     QList<Event*> events;
     EventManager::EventType type = EventManager::Invalid;
 

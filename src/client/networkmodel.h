@@ -326,6 +326,7 @@ public:
         BufferInfoRole,
         ItemTypeRole,
         UserAwayRole,
+        UserBotRole,  // IRCv3 bot mode
         IrcUserRole,
         IrcChannelRole,
         BufferFirstUnreadMsgIdRole,

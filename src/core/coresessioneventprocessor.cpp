@@ -1364,6 +1364,16 @@ void CoreSessionEventProcessor::processWhoInformation(Network* net,
     bool away = awayStateAndModes.contains("G", Qt::CaseInsensitive);
     ircUser->setAway(away);
 
+    // IRCv3 bot mode: WHO flags carry the BOT= letter
+    const QString botMode = net->support("BOT").left(1);
+    if (!botMode.isEmpty()) {
+        const bool bot = awayStateAndModes.contains(botMode);
+        if (bot && !ircUser->userModes().contains(botMode))
+            ircUser->addUserModes(botMode);
+        else if (!bot && ircUser->userModes().contains(botMode))
+            ircUser->removeUserModes(botMode);
+    }
+
     if (net->capEnabled(IrcCap::MULTI_PREFIX)) {
         // If multi-prefix is enabled, all modes will be sent in WHO replies.
         // :kenny.chatspike.net 352 guest #test grawity broken.symlink *.chatspike.net grawity H@%+ :0 Mantas M.

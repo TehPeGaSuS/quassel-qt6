@@ -22,6 +22,7 @@ target_sources(${TARGET} PRIVATE
     multilineedit.cpp
     networkmodelcontroller.cpp
     nickview.cpp
+    nickviewdelegate.cpp
     nickviewfilter.cpp
     qssparser.cpp
     resizingstackedwidget.cpp

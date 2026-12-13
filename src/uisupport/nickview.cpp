@@ -19,6 +19,7 @@
  ***************************************************************************/
 
 #include "nickview.h"
+#include "nickviewdelegate.h"
 
 #include <QApplication>
 #include <QDebug>
@@ -39,6 +40,7 @@ NickView::NickView(QWidget* parent)
     : TreeViewTouch(parent)
 {
     setIndentation(10);
+    setItemDelegate(new NickViewDelegate(this));
     header()->hide();
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     setSortingEnabled(true);
