@@ -144,7 +144,7 @@ ChatScene::ChatScene(QAbstractItemModel* model, QString idString, qreal width, C
     _autoFitSenderMaxChars = defaultSettings.value("AutoFitSenderMaxChars", 16).toInt();
     defaultSettings.notify("AutoFitSenderMaxChars", this, &ChatScene::autoFitSenderMaxCharsChanged);
 
-    _showAvatars = defaultSettings.value("ShowSenderAvatars", true).toBool();
+    _showAvatars = defaultSettings.value("ShowSenderAvatars", false).toBool();
     defaultSettings.notify("ShowSenderAvatars", this, &ChatScene::showAvatarsChanged);
     _groupSenders = defaultSettings.value("GroupSenderLines", true).toBool();
     defaultSettings.notify("GroupSenderLines", this, &ChatScene::showAvatarsChanged);
@@ -1431,7 +1431,7 @@ void ChatScene::timestampFormatStringChanged()
 void ChatScene::showAvatarsChanged()
 {
     ChatViewSettings settings;
-    _showAvatars = settings.value("ShowSenderAvatars", true).toBool();
+    _showAvatars = settings.value("ShowSenderAvatars", false).toBool();
     _groupSenders = settings.value("GroupSenderLines", true).toBool();
     _showColumnSeparator = settings.value("ShowColumnSeparator", true).toBool();
     if (_autoFitColumns)

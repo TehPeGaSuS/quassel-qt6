@@ -267,7 +267,7 @@ private:
     qreal _autoTimestampWidth{0};
     qreal _autoSenderWidth{0};
     int _autoFitSenderMaxChars{16};
-    bool _showAvatars{true};
+    bool _showAvatars{false};
     bool _groupSenders{true};
     bool _showColumnSeparator{true};
     CutoffMode _cutoffMode;

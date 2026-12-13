@@ -152,16 +152,16 @@
    <item>
     <widget class="QCheckBox" name="showSenderAvatars">
      <property name="toolTip">
-      <string>Show the picture people set as their avatar (IRCv3 metadata) before their nick. Hover over it to see it bigger. Pictures are downloaded from the address they set.</string>
+      <string>Show the picture people set as their avatar (IRCv3 metadata) before their nick. Hover over it to see it bigger.&lt;br&gt;&lt;br&gt;Privacy: pictures are downloaded straight from whatever address each person set, so the owner of that server sees your IP address and when you read their messages.</string>
      </property>
      <property name="text">
       <string>Show avatars before nicknames</string>
      </property>
      <property name="checked">
-      <bool>true</bool>
+      <bool>false</bool>
      </property>
      <property name="defaultValue" stdset="0">
-      <bool>true</bool>
+      <bool>false</bool>
      </property>
      <property name="settingsKey" stdset="0">
       <string notr="true">ShowSenderAvatars</string>
