@@ -619,8 +619,10 @@ void Quassel::loadTranslation(const QLocale& locale)
     if (quasselTranslator)
         qApp->removeTranslator(quasselTranslator);
 
-    // We use QLocale::C to indicate that we don't want a translation
-    if (locale.language() == QLocale::C)
+    // We use QLocale::C to indicate that we don't want a translation. Quassel and Qt are written in
+    // English, so an English "translation" can only differ by being out of date (upstream's en_GB.po
+    // prints raw %1 placeholders in WHOIS replies): use the original strings.
+    if (locale.language() == QLocale::C || locale.language() == QLocale::English)
         return;
 
     qtTranslator = new QTranslator(qApp);
