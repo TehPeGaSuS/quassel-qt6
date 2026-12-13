@@ -459,6 +459,11 @@ void CoreSessionEventProcessor::processIrcEventJoin(IrcEvent* e)
     else
         e->setFlag(EventManager::Netsplit);
 
+    // IRCv3 bot mode is only visible in WHO (and on the bot's messages, but bouncers like ZNC drop
+    // that tag). Check people new to us once; someone already in another of our channels is known.
+    if (!handledByNetsplit && !net->isMe(ircuser) && !net->support("BOT").isEmpty() && ircuser->channels().size() == 1)
+        net->queueAutoWhoOneshot(ircuser->nick());
+
     if (net->isMe(ircuser)) {
         net->setChannelJoined(channel);
         // Mark the message as Self
