@@ -169,6 +169,9 @@ public slots:
      */
     void globalAway(const QString& msg = QString(), bool skipFormatting = false);
 
+    //! Sends a typing notification to the clients that understand it
+    void relayTyping(NetworkId networkId, const QString& target, const QString& nick, const QString& state);
+
 signals:
     void initialized();
     void sessionStateReceived(const Protocol::SessionState& sessionState);
@@ -176,6 +179,8 @@ signals:
     // void msgFromGui(uint netid, QString buf, QString message);
     void displayMsg(Message message);
     void displayStatusMsg(QString, QString);
+    //! IRCv3 typing notification from \p nick in \p target (channel, or the nick for queries)
+    void typingNotification(NetworkId networkId, QString target, QString nick, QString state);
 
     //! Identity has been created.
     /** This signal is propagated to the clients to tell them that the given identity has been created.

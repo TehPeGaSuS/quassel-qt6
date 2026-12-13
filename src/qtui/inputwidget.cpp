@@ -20,8 +20,17 @@
 
 #include "inputwidget.h"
 
+#include <QBuffer>
+#include <QCheckBox>
+#include <QDateTime>
+#include <QFileDialog>
+#include <QFileInfo>
 #include <QIcon>
+#include <QLabel>
+#include <QMessageBox>
 #include <QPainter>
+#include <QStandardPaths>
+#include <QToolButton>
 #include <QPixmap>
 #include <QRect>
 
@@ -29,12 +38,14 @@
 #include "actioncollection.h"
 #include "bufferview.h"
 #include "client.h"
+#include "fileuploader.h"
 #include "icon.h"
 #include "ircuser.h"
 #include "networkmodel.h"
 #include "qtui.h"
 #include "qtuisettings.h"
 #include "tabcompleter.h"
+#include "typingtracker.h"
 #include "util.h"
 
 const int leftMargin = 3;
@@ -139,6 +150,251 @@ InputWidget::InputWidget(QWidget* parent)
             &InputWidget::onTextEntered,
             Qt::QueuedConnection);  // make sure the line is already reset, bug #984
     connect(inputLine(), &QTextEdit::currentCharFormatChanged, this, &InputWidget::currentCharFormatChanged);
+
+    // Status line above the input: who is typing, upload progress
+    _statusLine = new QLabel(ui.inputFrame);
+    _statusLine->setObjectName("inputStatusLine");
+    _statusLine->setTextFormat(Qt::PlainText);
+    QFont small = _statusLine->font();
+    small.setPointSizeF(small.pointSizeF() * 0.9);
+    small.setItalic(true);
+    _statusLine->setFont(small);
+    _statusLine->setContentsMargins(4, 0, 4, 1);
+    _statusLine->hide();
+    ui.inputFrameLayout->insertWidget(0, _statusLine);
+
+    // Typing notifications
+    s.initAndNotify("SendTypingNotifications", this, &InputWidget::setSendTyping, true);
+    s.initAndNotify("ShowTypingNotifications", this, &InputWidget::setShowTyping, true);
+    _typingIdleTimer.setSingleShot(true);
+    connect(&_typingIdleTimer, &QTimer::timeout, this, &InputWidget::typingIdle);
+    connect(inputLine(), &QTextEdit::textChanged, this, &InputWidget::onInputTextChanged);
+    connect(Client::typingTracker(), &TypingTracker::changed, this, &InputWidget::typingChanged);
+
+    // File uploads: button, paste and drop
+    _uploadButton = new QToolButton(ui.controlsFrame);
+    _uploadButton->setAutoRaise(true);
+    _uploadButton->setIcon(icon::get({"mail-attachment", "document-send", "document-open"}));
+    connect(_uploadButton, &QToolButton::clicked, this, &InputWidget::chooseFilesToUpload);
+    ui.controlsFrameLayout->addWidget(_uploadButton, 0, Qt::AlignBottom);
+    _uploadStatusTimer.setSingleShot(true);
+    connect(&_uploadStatusTimer, &QTimer::timeout, this, [this]() { setUploadStatus({}); });
+    inputLine()->setFileHandlingEnabled(true);
+    connect(inputLine(), &MultiLineEdit::filesPasted, this, &InputWidget::uploadFiles);
+    connect(inputLine(), &MultiLineEdit::imagePasted, this, &InputWidget::uploadImage);
+    QtUiSettings("FileUpload").notify("Service", this, &InputWidget::updateUploadButton);
+    QtUiSettings("FileUpload").notify("CustomUrl", this, &InputWidget::updateUploadButton);
+    updateUploadButton();
+}
+
+// ---- Typing notifications ---------------------------------------------------------------------
+
+void InputWidget::setSendTyping(const QVariant& v)
+{
+    _sendTyping = v.toBool();
+    if (!_sendTyping && _typingState != "done")
+        sendTyping(_typingBuffer, "done");
+}
+
+void InputWidget::setShowTyping(const QVariant& v)
+{
+    _showTyping = v.toBool();
+    updateStatusLine();
+}
+
+void InputWidget::sendTyping(const BufferInfo& bufferInfo, const QString& state)
+{
+    if (bufferInfo.type() != BufferInfo::ChannelBuffer && bufferInfo.type() != BufferInfo::QueryBuffer)
+        return;
+    if (!Client::isConnected() || !Client::isCoreFeatureEnabled(Quassel::Feature::Typing))
+        return;
+    if (state != "active" && _typingState == state && _typingBuffer.bufferId() == bufferInfo.bufferId())
+        return;
+    Client::userInput(bufferInfo, QStringLiteral("/TYPING %1").arg(state));
+    _typingState = state;
+    _typingBuffer = bufferInfo;
+    if (state == "active")
+        _lastActiveSent = QDateTime::currentMSecsSinceEpoch();
+}
+
+void InputWidget::onInputTextChanged()
+{
+    if (!_sendTyping || _suppressTyping)
+        return;
+    const BufferInfo bufferInfo = currentBufferInfo();
+    const QString text = inputLine()->toPlainText();
+    // Commands aren't messages (except "//text" and "/me")
+    const bool command = text.startsWith('/') && !text.startsWith("//") && !text.startsWith("/me ", Qt::CaseInsensitive);
+    if (text.trimmed().isEmpty() || command) {
+        _typingIdleTimer.stop();
+        if (_typingState != "done")
+            sendTyping(_typingBuffer, "done");
+        return;
+    }
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (_typingState != "active" || _typingBuffer.bufferId() != bufferInfo.bufferId() || now - _lastActiveSent >= 3000)
+        sendTyping(bufferInfo, "active");
+    _typingIdleTimer.start(5000);
+}
+
+void InputWidget::typingIdle()
+{
+    if (_typingState == "active" && !inputLine()->toPlainText().trimmed().isEmpty())
+        sendTyping(_typingBuffer, "paused");
+}
+
+void InputWidget::typingChanged(NetworkId networkId, const QString& target)
+{
+    const BufferInfo current = currentBufferInfo();
+    if (current.networkId() == networkId && current.bufferName().compare(target, Qt::CaseInsensitive) == 0)
+        updateStatusLine();
+}
+
+void InputWidget::updateStatusLine()
+{
+    QString text = _uploadStatus;
+    if (text.isEmpty() && _showTyping) {
+        const BufferInfo current = currentBufferInfo();
+        if (current.isValid()) {
+            const QStringList nicks = Client::typingTracker()->typing(current.networkId(), current.bufferName());
+            if (nicks.size() == 1)
+                text = tr("%1 is typing…").arg(nicks.at(0));
+            else if (nicks.size() == 2)
+                text = tr("%1 and %2 are typing…").arg(nicks.at(0), nicks.at(1));
+            else if (nicks.size() == 3)
+                text = tr("%1, %2 and %3 are typing…").arg(nicks.at(0), nicks.at(1), nicks.at(2));
+            else if (nicks.size() > 3)
+                text = tr("Several people are typing…");
+        }
+    }
+    _statusLine->setText(text);
+    _statusLine->setVisible(!text.isEmpty());
+}
+
+// ---- File uploads -----------------------------------------------------------------------------
+
+void InputWidget::updateUploadButton(const QVariant&)
+{
+    const bool configured = FileUploader::isConfigured();
+    _uploadButton->setVisible(configured);
+    if (configured) {
+        const FileUploader::Service service = FileUploader::configuredService();
+        const QString host = service.id == "custom" ? service.url.host() : service.name;
+        _uploadButton->setToolTip(_uploader && _uploader->isBusy() ? tr("Cancel the upload") : tr("Upload a file to %1").arg(host));
+    }
+}
+
+void InputWidget::setUploadStatus(const QString& text, int clearAfterMs)
+{
+    _uploadStatus = text;
+    if (clearAfterMs > 0)
+        _uploadStatusTimer.start(clearAfterMs);
+    else
+        _uploadStatusTimer.stop();
+    updateStatusLine();
+}
+
+bool InputWidget::confirmUpload(const QString& what)
+{
+    if (!FileUploader::askBeforeUpload())
+        return true;
+    const FileUploader::Service service = FileUploader::configuredService();
+    const QString host = service.id == "custom" ? service.url.host() : service.name;
+    QMessageBox box(QMessageBox::Question,
+                    tr("Upload"),
+                    tr("Upload %1 to %2?").arg(what, host),
+                    QMessageBox::Yes | QMessageBox::No,
+                    this);
+    box.setInformativeText(tr("Anyone with the link can see it, and the host keeps a copy."));
+    auto* dontAsk = new QCheckBox(tr("Don't ask again"), &box);
+    box.setCheckBox(dontAsk);
+    box.setDefaultButton(QMessageBox::Yes);
+    if (box.exec() != QMessageBox::Yes)
+        return false;
+    if (dontAsk->isChecked())
+        FileUploader::setAskBeforeUpload(false);
+    return true;
+}
+
+void InputWidget::chooseFilesToUpload()
+{
+    if (_uploader && _uploader->isBusy()) {
+        _uploadQueue.clear();
+        _uploader->cancel();
+        return;
+    }
+    const QStringList paths = QFileDialog::getOpenFileNames(this, tr("Upload Files"),
+                                                            QStandardPaths::writableLocation(QStandardPaths::PicturesLocation));
+    if (paths.isEmpty())
+        return;
+    for (const QString& path : paths)
+        _uploadQueue.append({path, {}, {}});
+    uploadNext();  // picked on purpose: no extra confirmation
+}
+
+void InputWidget::uploadFiles(const QStringList& paths)
+{
+    if (!FileUploader::isConfigured()) {
+        // No file host: behave like before and insert the paths
+        inputLine()->insertPlainText(paths.join(' '));
+        return;
+    }
+    const QString what = paths.size() == 1 ? QFileInfo(paths.at(0)).fileName() : tr("%n file(s)", "", paths.size());
+    if (!confirmUpload(what))
+        return;
+    for (const QString& path : paths)
+        _uploadQueue.append({path, {}, {}});
+    uploadNext();
+}
+
+void InputWidget::uploadImage(const QImage& image)
+{
+    if (!FileUploader::isConfigured()) {
+        setUploadStatus(tr("Set up a file host in Settings → Interface → File Upload to paste images"), 8000);
+        return;
+    }
+    if (!confirmUpload(tr("the pasted image")))
+        return;
+    QByteArray png;
+    QBuffer buffer(&png);
+    buffer.open(QIODevice::WriteOnly);
+    image.save(&buffer, "PNG");
+    _uploadQueue.append({{}, png, QStringLiteral("image-%1.png").arg(QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss"))});
+    uploadNext();
+}
+
+void InputWidget::uploadNext()
+{
+    if (!_uploader) {
+        _uploader = new FileUploader(this);
+        connect(_uploader, &FileUploader::progress, this, [this](const QString& name, qint64 sent, qint64 total) {
+            const int percent = total > 0 ? int(sent * 100 / total) : 0;
+            setUploadStatus(tr("Uploading %1… %2%").arg(name).arg(percent));
+        });
+        connect(_uploader, &FileUploader::finished, this, [this](const QString&, const QUrl& link) {
+            QTextCursor cursor = inputLine()->textCursor();
+            const QString before = inputLine()->toPlainText().left(cursor.position());
+            const QString sep = before.isEmpty() || before.endsWith(' ') ? QString() : QStringLiteral(" ");
+            inputLine()->insertPlainText(sep + link.toString() + ' ');
+            setUploadStatus({});
+            updateUploadButton();
+            uploadNext();
+        });
+        connect(_uploader, &FileUploader::failed, this, [this](const QString& name, const QString& error) {
+            setUploadStatus(tr("Upload of %1 failed: %2").arg(name, error), 12000);
+            updateUploadButton();
+            uploadNext();
+        });
+    }
+    if (_uploader->isBusy() || _uploadQueue.isEmpty())
+        return;
+    const PendingUpload next = _uploadQueue.takeFirst();
+    setUploadStatus(tr("Uploading %1…").arg(next.path.isEmpty() ? next.name : QFileInfo(next.path).fileName()));
+    if (next.path.isEmpty())
+        _uploader->uploadData(next.data, next.name, QStringLiteral("image/png"));
+    else
+        _uploader->uploadFile(next.path);
+    updateUploadButton();
 }
 
 void InputWidget::setUseCustomFont(const QVariant& v)
@@ -242,7 +498,17 @@ void InputWidget::currentChanged(const QModelIndex& current, const QModelIndex& 
     BufferId currentBufferId = current.data(NetworkModel::BufferIdRole).value<BufferId>();
     BufferId previousBufferId = previous.data(NetworkModel::BufferIdRole).value<BufferId>();
 
+    // Leaving a chat: whatever was being typed there isn't being typed any more
+    if (_typingState != "done") {
+        _typingIdleTimer.stop();
+        sendTyping(_typingBuffer, "done");
+    }
+
+    updateStatusLine();
+
     if (_perChatHistory) {
+        // Restoring a saved draft isn't typing
+        _suppressTyping = true;
         // backup
         historyMap[previousBufferId].history = inputLine()->history();
         historyMap[previousBufferId].tempHistory = inputLine()->tempHistory();
@@ -260,6 +526,7 @@ void InputWidget::currentChanged(const QModelIndex& current, const QModelIndex& 
         QTextBlockFormat format = inputLine()->textCursor().blockFormat();
         format.setLeftMargin(leftMargin);  // we want a little space between the frame and the contents
         inputLine()->textCursor().setBlockFormat(format);
+        _suppressTyping = false;
     }
 
     NetworkId networkId = current.data(NetworkModel::NetworkIdRole).value<NetworkId>();
@@ -341,6 +608,8 @@ const Network* InputWidget::currentNetwork() const
 
 BufferInfo InputWidget::currentBufferInfo() const
 {
+    if (!selectionModel())
+        return {};  // settings applied during construction, before the view has a model
     const QVariant bufferInfoData = selectionModel()->currentIndex().data(NetworkModel::BufferInfoRole);
     return bufferInfoData.value<BufferInfo>();
 }
@@ -506,6 +775,9 @@ void InputWidget::changeNick(const QString& newNick) const
 void InputWidget::onTextEntered(const QString& text)
 {
     Client::userInput(currentBufferInfo(), text);
+    // The message itself ends the typing notification
+    _typingIdleTimer.stop();
+    _typingState = "done";
 
     // Remove formatting from entered text
     // TODO: Offer a way to convert pasted text to mIRC formatting codes

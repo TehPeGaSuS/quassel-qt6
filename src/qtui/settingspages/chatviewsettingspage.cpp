@@ -32,8 +32,10 @@ ChatViewSettingsPage::ChatViewSettingsPage(QWidget* parent)
     ui.setupUi(this);
 
 #if !defined HAVE_WEBENGINE
-    ui.showWebPreview->hide();
-    ui.showWebPreview->setEnabled(false);
+    // Without WebEngine: a lightweight card (page title, description, or the image itself)
+    ui.showWebPreview->setText(tr("Show a preview when hovering over links"));
+    ui.showWebPreview->setToolTip(tr("Loads the page title and description, or the image, when the mouse rests on a "
+                                     "link. The site sees your IP address, so this is off by default."));
 #endif
 
     // Handle UI dependent on core feature flags here

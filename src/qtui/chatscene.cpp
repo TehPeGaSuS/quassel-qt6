@@ -39,6 +39,8 @@
 
 #ifdef HAVE_WEBENGINE
 #    include <QWebEngineView>
+#else
+#    include "linkpreviewitem.h"
 #endif
 
 #include "chatitem.h"
@@ -122,10 +124,8 @@ ChatScene::ChatScene(QAbstractItemModel* model, QString idString, qreal width, C
     connect(model, &QAbstractItemModel::rowsRemoved, this, &ChatScene::rowsRemoved);
     connect(model, &QAbstractItemModel::dataChanged, this, &ChatScene::dataChanged);
 
-#if defined HAVE_WEBENGINE
     webPreview.timer.setSingleShot(true);
     connect(&webPreview.timer, &QTimer::timeout, this, &ChatScene::webPreviewNextStep);
-#endif
     _showWebPreview = defaultSettings.showWebPreview();
     defaultSettings.notify("ShowWebPreview", this, &ChatScene::showWebPreviewChanged);
 
@@ -1239,9 +1239,8 @@ void ChatScene::updateSceneRect(const QRectF& rect)
 }
 
 // ========================================
-//  WebEngine Only stuff
+//  Link previews (WebEngine page snapshot, or a lightweight title/image card without it)
 // ========================================
-#if defined HAVE_WEBENGINE
 void ChatScene::loadWebPreview(ChatItem* parentItem, const QUrl& url, const QRectF& urlRect)
 {
     if (!_showWebPreview)
@@ -1296,24 +1295,21 @@ void ChatScene::webPreviewNextStep()
         break;
     case WebPreview::NewPreview:
         Q_ASSERT(!webPreview.previewItem);
+#if defined HAVE_WEBENGINE
         webPreview.previewItem = new WebPreviewItem(webPreview.url);
+#else
+        {
+            auto* item = new LinkPreviewItem(webPreview.url);
+            connect(item, &LinkPreviewItem::sizeChanged, this, &ChatScene::positionWebPreview);
+            webPreview.previewItem = item;
+        }
+#endif
         webPreview.previewState = WebPreview::DelayPreview;
         webPreview.timer.start(1000);
         break;
     case WebPreview::DelayPreview:
         Q_ASSERT(webPreview.previewItem);
-        // calc position and show
-        {
-            qreal previewY = webPreview.urlRect.bottom();
-            qreal previewX = webPreview.urlRect.x();
-            if (previewY + webPreview.previewItem->boundingRect().height() > sceneRect().bottom())
-                previewY = webPreview.urlRect.y() - webPreview.previewItem->boundingRect().height();
-
-            if (previewX + webPreview.previewItem->boundingRect().width() > sceneRect().width())
-                previewX = sceneRect().right() - webPreview.previewItem->boundingRect().width();
-
-            webPreview.previewItem->setPos(previewX, previewY);
-        }
+        positionWebPreview();
         addItem(webPreview.previewItem);
         webPreview.previewState = WebPreview::ShowPreview;
         break;
@@ -1366,10 +1362,22 @@ void ChatScene::clearWebPreview(ChatItem* parentItem)
     // qDebug() << "  new State:" << webPreview.previewState << webPreview.timer.isActive();
 }
 
-#endif
+void ChatScene::positionWebPreview()
+{
+    if (!webPreview.previewItem)
+        return;
+    const QRectF rect = webPreview.previewItem->boundingRect();
+    qreal previewY = webPreview.urlRect.bottom();
+    qreal previewX = webPreview.urlRect.x();
+    if (previewY + rect.height() > sceneRect().bottom())
+        previewY = webPreview.urlRect.y() - rect.height();
+    if (previewX + rect.width() > sceneRect().width())
+        previewX = sceneRect().right() - rect.width();
+    webPreview.previewItem->setPos(previewX, previewY);
+}
 
 // ========================================
-//  end of WebEngine only
+//  end of link previews
 // ========================================
 
 // Local configuration caching

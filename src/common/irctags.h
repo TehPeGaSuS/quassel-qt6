@@ -48,4 +48,12 @@ namespace IrcTags
      * https://ircv3.net/specs/extensions/bot-mode
      */
     const IrcTagKey BOT = IrcTagKey{"", "bot", false};
+
+    /**
+     * Client-only typing notification: active, paused or done
+     *
+     * https://ircv3.net/specs/client-tags/typing
+     */
+    const IrcTagKey TYPING = IrcTagKey{"", "typing", true};
+    const IrcTagKey DRAFT_TYPING = IrcTagKey{"draft", "typing", true};
 }

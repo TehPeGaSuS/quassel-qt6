@@ -26,6 +26,7 @@ set(SETTINGSPAGES
 # Specify additional files (e.g. for subdialogs) here!
 set(SP_SOURCES
     aliasesmodel.cpp
+    fileuploadsettingspage.cpp
     identityeditwidget.cpp
     ignorelistmodel.cpp
     notificationssettingspage.cpp

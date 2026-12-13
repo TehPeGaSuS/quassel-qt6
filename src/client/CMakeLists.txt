@@ -12,6 +12,7 @@ target_sources(${TARGET} PRIVATE
     clientauthhandler.cpp
     clientbacklogmanager.cpp
     clientlogexportmanager.cpp
+    typingtracker.cpp
     clientbufferviewconfig.cpp
     clientbufferviewmanager.cpp
     clientidentity.cpp

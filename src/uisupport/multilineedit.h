@@ -94,13 +94,20 @@ public slots:
     inline void setTempHistory(QHash<int, QString> tempHistory) { _tempHistory = tempHistory; }
     inline void setIdx(qint32 idx) { _idx = idx; }
 
+    //! Pasted/dropped local files and pasted images are handed out (filesPasted/imagePasted) instead of inserted
+    inline void setFileHandlingEnabled(bool enabled) { _fileHandling = enabled; }
+
 signals:
     void textEntered(const QString& text);
     void noTextEntered();
+    void filesPasted(const QStringList& paths);
+    void imagePasted(const QImage& image);
 
 protected:
     bool event(QEvent* e) override;
     void keyPressEvent(QKeyEvent* event) override;
+    bool canInsertFromMimeData(const QMimeData* source) const override;
+    void insertFromMimeData(const QMimeData* source) override;
     void resizeEvent(QResizeEvent* event) override;
 
 #if defined HAVE_SONNET && !defined HAVE_KDE
@@ -153,6 +160,7 @@ private slots:
     void setSpellCheckEnabled(bool enabled);
 
 private:
+    bool _fileHandling{false};
     Sonnet::SpellCheckDecorator* _spellCheckDecorator{nullptr};
 #endif
 };

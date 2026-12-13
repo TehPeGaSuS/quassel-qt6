@@ -19,6 +19,7 @@
  ***************************************************************************/
 
 #include "coresession.h"
+#include "peer.h"
 
 #include <utility>
 
@@ -100,6 +101,7 @@ CoreSession::CoreSession(UserId uid, bool restoreState, bool strictIdentEnabled,
     p->attachSlot(SIGNAL(sendInput(BufferInfo,QString)), this, &CoreSession::msgFromClient);
     p->attachSignal(this, &CoreSession::displayMsg);
     p->attachSignal(this, &CoreSession::displayStatusMsg);
+    p->attachSignal(this, &CoreSession::typingNotification);
 
     p->attachSignal(this, &CoreSession::identityCreated);
     p->attachSignal(this, &CoreSession::identityRemoved);
@@ -793,4 +795,15 @@ void CoreSession::kickClient(int peerId)
         return;
     }
     signalProxy()->restrictTargetPeers(peer, [&] { emit disconnectFromCore(); });
+}
+
+void CoreSession::relayTyping(NetworkId networkId, const QString& target, const QString& nick, const QString& state)
+{
+    QSet<Peer*> peers;
+    for (Peer* peer : signalProxy()->peers())
+        if (peer->hasFeature(Quassel::Feature::Typing))
+            peers.insert(peer);
+    if (peers.isEmpty())
+        return;
+    signalProxy()->restrictTargetPeers(peers, [&] { emit typingNotification(networkId, target, nick, state); });
 }

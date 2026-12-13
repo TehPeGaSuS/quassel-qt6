@@ -44,6 +44,7 @@ class CoreConnectionStatusWidget;
 class BufferViewDock;
 class BufferWidget;
 class InputWidget;
+class HistorySearchDlg;
 class LogExportDlg;
 class MsgProcessorStatusWidget;
 class NickListWidget;
@@ -136,6 +137,7 @@ private slots:
     void showCoreConfigWizard(const QVariantList&, const QVariantList&);
     void showCoreInfoDlg();
     void showLogExportDlg();
+    void showHistorySearch();
     void startLogExport(const QString& scope, const QVariantList& ids, const QString& title);
     void showAwayLog();
     void showSettingsDlg();
@@ -249,6 +251,7 @@ private:
     CoreConnectionStatusWidget* _coreConnectionStatusWidget;
     SystemTray* _systemTray;
     QPointer<LogExportDlg> _logExportDlg;
+    QPointer<HistorySearchDlg> _historySearchDlg;
 
     TitleSetter _titleSetter;
 

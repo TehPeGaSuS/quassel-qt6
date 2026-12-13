@@ -51,6 +51,10 @@ public slots:
     inline virtual void receiveBacklogAll(MsgId, MsgId, int, int, QVariantList){};
     inline virtual void receiveBacklogAllFiltered(MsgId, MsgId, int, int, int, int, QVariantList){};
 
+    //! Search stored history (needs Feature::HistorySearch): newest matches first, older than \p before
+    virtual QVariantList requestSearch(QString text, BufferId bufferId, NetworkId networkId, MsgId before, int limit);
+    inline virtual void receiveSearch(QString, BufferId, NetworkId, MsgId, int, QVariantList){};
+
 signals:
     void backlogRequested(BufferId, MsgId, MsgId, int, int);
     void backlogAllRequested(MsgId, MsgId, int, int);

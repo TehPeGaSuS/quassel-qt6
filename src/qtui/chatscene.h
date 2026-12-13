@@ -169,10 +169,8 @@ public slots:
 
     void requestBacklog();
 
-#if defined HAVE_WEBENGINE
     void loadWebPreview(ChatItem* parentItem, const QUrl& url, const QRectF& urlRect);
     void clearWebPreview(ChatItem* parentItem = nullptr);
-#endif
 
 signals:
     void lastLineChanged(QGraphicsItem* item, qreal offset);
@@ -195,9 +193,8 @@ protected slots:
 private slots:
     void firstHandlePositionChanged(qreal xpos);
     void secondHandlePositionChanged(qreal xpos);
-#if defined HAVE_WEBENGINE
     void webPreviewNextStep();
-#endif
+    void positionWebPreview();
     void showWebPreviewChanged();
 
     /**
@@ -293,7 +290,6 @@ private:
 
     static const int _webSearchSelectionTextMaxVisible = 24;
 
-#if defined HAVE_WEBENGINE
     struct WebPreview
     {
         enum PreviewState
@@ -312,7 +308,6 @@ private:
         QTimer timer;
     };
     WebPreview webPreview;
-#endif  // HAVE_WEBENGINE
 };
 
 #endif

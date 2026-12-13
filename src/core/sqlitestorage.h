@@ -133,6 +133,7 @@ public:
                                              Message::Types type = Message::Types{-1},
                                              Message::Flags flags = Message::Flags{-1}) override;
     std::vector<Message> requestAllMsgs(UserId user, MsgId first = -1, MsgId last = -1, int limit = -1) override;
+    std::vector<Message> searchMsgs(UserId user, const QString& text, BufferId bufferId, NetworkId networkId, MsgId before, int limit) override;
     std::vector<Message> requestAllMsgsFiltered(UserId user,
                                                 MsgId first = -1,
                                                 MsgId last = -1,

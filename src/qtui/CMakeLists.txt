@@ -55,6 +55,9 @@ target_sources(${TARGET} PRIVATE
     topicwidget.cpp
     verticaldock.cpp
     webpreviewitem.cpp
+    linkpreviewitem.cpp
+    fileuploader.cpp
+    historysearchdlg.cpp
 
     # UI files
     aboutdlg.ui

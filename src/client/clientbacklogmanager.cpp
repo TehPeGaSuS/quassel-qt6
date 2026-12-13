@@ -184,3 +184,12 @@ void ClientBacklogManager::reset()
     _initBacklogRequested = false;
     _buffersRequested.clear();
 }
+
+void ClientBacklogManager::receiveSearch(QString text, BufferId bufferId, NetworkId networkId, MsgId before, int limit, QVariantList msgs)
+{
+    Q_UNUSED(limit)
+    QList<Message> messages;
+    for (const QVariant& v : msgs)
+        messages << v.value<Message>();
+    emit searchResults(text, bufferId, networkId, before, messages);
+}

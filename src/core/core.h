@@ -450,6 +450,11 @@ public:
      *  \param limit    Max amount of messages
      *  \return The requested list of messages
      */
+    static inline std::vector<Message> searchMsgs(UserId user, const QString& text, BufferId bufferId, NetworkId networkId, MsgId before, int limit)
+    {
+        return instance()->_storage->searchMsgs(user, text, bufferId, networkId, before, limit);
+    }
+
     static inline std::vector<Message> requestAllMsgs(UserId user, MsgId first = -1, MsgId last = -1, int limit = -1)
     {
         return instance()->_storage->requestAllMsgs(user, first, last, limit);

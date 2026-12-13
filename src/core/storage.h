@@ -592,6 +592,13 @@ public:
      */
     virtual std::vector<Message> requestAllMsgs(UserId user, MsgId first = -1, MsgId last = -1, int limit = -1) = 0;
 
+    //! Search the text of messages, actions and notices (case-insensitive substring), newest first
+    /** \param bufferId   if valid, only this chat; else \p networkId if valid, else all of the user's chats
+     *  \param before     if valid, only messages older than this one (for paging)
+     */
+    virtual std::vector<Message> searchMsgs(
+        UserId user, const QString& text, BufferId bufferId, NetworkId networkId, MsgId before, int limit) = 0;
+
     //! Request a certain number of messages across all buffers, matching certain filters
     /** \param first    if != -1 return only messages with a MsgId >= first
      *  \param last     if != -1 return only messages with a MsgId < last

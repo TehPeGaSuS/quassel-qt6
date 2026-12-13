@@ -181,6 +181,7 @@ public:
     /**}@*/
 
     inline int peerCount() const { return _peerMap.size(); }
+    inline QList<Peer*> peers() const { return _peerMap.values(); }
     QVariantList peerData();
 
     Peer* peerById(int peerId);

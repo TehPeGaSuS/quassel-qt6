@@ -36,6 +36,7 @@
 #include "clientauthhandler.h"
 #include "clientbacklogmanager.h"
 #include "clientlogexportmanager.h"
+#include "typingtracker.h"
 #include "clientbufferviewmanager.h"
 #include "clientidentity.h"
 #include "clientignorelistmanager.h"
@@ -74,6 +75,7 @@ Client::Client(std::unique_ptr<AbstractUi> ui, QObject* parent)
     , _messageProcessor(_mainUi->createMessageProcessor(this))
     , _coreAccountModel(new CoreAccountModel(this))
     , _coreConnection(new CoreConnection(this))
+    , _typingTracker(new TypingTracker(this))
 {
 #ifdef EMBED_DATA
     Q_INIT_RESOURCE(data);
@@ -92,6 +94,7 @@ Client::Client(std::unique_ptr<AbstractUi> ui, QObject* parent)
     SignalProxy* p = signalProxy();
 
     p->attachSlot(SIGNAL(displayMsg(Message)), this, &Client::recvMessage);
+    p->attachSlot(SIGNAL(typingNotification(NetworkId,QString,QString,QString)), this, &Client::recvTyping);
     p->attachSlot(SIGNAL(displayStatusMsg(QString,QString)), this, &Client::recvStatusMsg);
 
     p->attachSlot(SIGNAL(bufferInfoUpdated(BufferInfo)), _networkModel, &NetworkModel::bufferUpdated);
@@ -474,6 +477,7 @@ void Client::setDisconnectedFromCore()
         _bufferSyncer = nullptr;
     }
 
+    _typingTracker->clear();
     if (_logExportManager) {
         _logExportManager->cancelDownload();
         _logExportManager->deleteLater();
@@ -575,8 +579,16 @@ void Client::recvStatusMsg(QString /*net*/, QString /*msg*/)
 
 void Client::recvMessage(const Message& msg)
 {
+    // A message from someone ends their typing notification
+    if (msg.type() & (Message::Plain | Message::Action | Message::Notice))
+        _typingTracker->messageFrom(msg.bufferInfo().networkId(), msg.bufferInfo().bufferName(), nickFromMask(msg.sender()));
     Message msg_ = msg;
     messageProcessor()->process(msg_);
+}
+
+void Client::recvTyping(NetworkId networkId, const QString& target, const QString& nick, const QString& state)
+{
+    _typingTracker->notification(networkId, target, nick, state);
 }
 
 void Client::setBufferLastSeenMsg(BufferId id, const MsgId& msgId)

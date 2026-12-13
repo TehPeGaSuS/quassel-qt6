@@ -921,9 +921,6 @@ void ContentsChatItem::copyLinkToClipboard()
 
 void ContentsChatItem::showWebPreview(const Clickable& click)
 {
-#if !defined HAVE_WEBENGINE
-    Q_UNUSED(click);
-#else
     QTextLine line = layout()->lineForTextPosition(click.start());
     qreal x = line.cursorToX(click.start());
     qreal width = line.cursorToX(click.start() + click.length()) - x;
@@ -938,14 +935,11 @@ void ContentsChatItem::showWebPreview(const Clickable& click)
         urlstr = "http://" + urlstr;
     QUrl url = QUrl::fromEncoded(urlstr.toUtf8(), QUrl::TolerantMode);
     chatScene()->loadWebPreview(this, url, urlRect);
-#endif
 }
 
 void ContentsChatItem::clearWebPreview()
 {
-#if defined HAVE_WEBENGINE
     chatScene()->clearWebPreview(this);
-#endif
 }
 
 /*************************************************************************************************/

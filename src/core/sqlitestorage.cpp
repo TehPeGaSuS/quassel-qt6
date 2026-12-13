@@ -2180,6 +2180,97 @@ std::vector<Message> SqliteStorage::requestMsgsForward(
     return messagelist;
 }
 
+namespace {
+// LIKE pattern for a plain substring, with '!' as the escape character
+QString searchPattern(const QString& text)
+{
+    QString escaped = text;
+    escaped.replace('!', "!!").replace('%', "!%").replace('_', "!_");
+    return '%' + escaped + '%';
+}
+
+QString searchQuery(bool postgres, BufferId bufferId, NetworkId networkId, MsgId before)
+{
+    QString scope = QStringLiteral("SELECT bufferid FROM buffer WHERE userid = :userid");
+    if (bufferId.isValid())
+        scope += QStringLiteral(" AND bufferid = :bufferid");
+    else if (networkId.isValid())
+        scope += QStringLiteral(" AND networkid = :networkid");
+    QString sql = QStringLiteral(
+                      "SELECT messageid, bufferid, time, type, flags, sender, senderprefixes, realname, avatarurl, message "
+                      "FROM backlog JOIN sender ON backlog.senderid = sender.senderid "
+                      "WHERE backlog.bufferid IN (%1) AND backlog.type IN (1, 2, 4) AND backlog.message %2 :pattern ESCAPE '!'")
+                      .arg(scope, postgres ? QStringLiteral("ILIKE") : QStringLiteral("LIKE"));
+    if (before.isValid())
+        sql += QStringLiteral(" AND backlog.messageid < :before");
+    sql += QStringLiteral(" ORDER BY backlog.messageid DESC LIMIT :limit");
+    return sql;
+}
+
+void bindSearch(QSqlQuery& query, UserId user, const QString& text, BufferId bufferId, NetworkId networkId, MsgId before, int limit)
+{
+    query.bindValue(":userid", user.toInt());
+    if (bufferId.isValid())
+        query.bindValue(":bufferid", bufferId.toInt());
+    else if (networkId.isValid())
+        query.bindValue(":networkid", networkId.toInt());
+    query.bindValue(":pattern", searchPattern(text));
+    if (before.isValid())
+        query.bindValue(":before", before.toQint64());
+    query.bindValue(":limit", limit);
+}
+}  // namespace
+
+std::vector<Message> SqliteStorage::searchMsgs(UserId user, const QString& text, BufferId bufferId, NetworkId networkId, MsgId before, int limit)
+{
+    std::vector<Message> messagelist;
+    if (text.isEmpty() || limit <= 0)
+        return messagelist;
+
+    QSqlDatabase db = logDb();
+    db.transaction();
+    QHash<BufferId, BufferInfo> bufferInfoHash;
+    {
+        QSqlQuery bufferInfoQuery(db);
+        bufferInfoQuery.prepare(queryString("select_buffers"));
+        bufferInfoQuery.bindValue(":userid", user.toInt());
+
+        lockForRead();
+        safeExec(bufferInfoQuery);
+        watchQuery(bufferInfoQuery);
+        while (bufferInfoQuery.next()) {
+            BufferInfo bufferInfo = BufferInfo(bufferInfoQuery.value(0).toInt(),
+                                               bufferInfoQuery.value(1).toInt(),
+                                               (BufferInfo::Type)bufferInfoQuery.value(2).toInt(),
+                                               bufferInfoQuery.value(3).toInt(),
+                                               bufferInfoQuery.value(4).toString());
+            bufferInfoHash[bufferInfo.bufferId()] = bufferInfo;
+        }
+
+        QSqlQuery query(db);
+        query.prepare(searchQuery(false, bufferId, networkId, before));
+        bindSearch(query, user, text, bufferId, networkId, before, limit);
+        safeExec(query);
+        watchQuery(query);
+        while (query.next()) {
+            Message msg(QDateTime::fromMSecsSinceEpoch(query.value(2).toLongLong()),
+                        bufferInfoHash[query.value(1).toInt()],
+                        (Message::Type)query.value(3).toInt(),
+                        query.value(9).toString(),
+                        query.value(5).toString(),
+                        query.value(6).toString(),
+                        query.value(7).toString(),
+                        query.value(8).toString(),
+                        (Message::Flags)query.value(4).toInt());
+            msg.setMsgId(query.value(0).toLongLong());
+            messagelist.push_back(std::move(msg));
+        }
+    }
+    db.commit();
+    unlock();
+    return messagelist;
+}
+
 std::vector<Message> SqliteStorage::requestAllMsgs(UserId user, MsgId first, MsgId last, int limit)
 {
     std::vector<Message> messagelist;

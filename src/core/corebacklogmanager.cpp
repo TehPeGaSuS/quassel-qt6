@@ -182,3 +182,16 @@ QVariantList CoreBacklogManager::requestBacklogAllFiltered(MsgId first, MsgId la
 
     return backlog;
 }
+
+QVariantList CoreBacklogManager::requestSearch(QString text, BufferId bufferId, NetworkId networkId, MsgId before, int limit)
+{
+    QVariantList result;
+    text = text.trimmed();
+    if (text.size() < 2)  // a single letter would match nearly everything
+        return result;
+    limit = qBound(1, limit, 200);
+    const auto msgs = Core::searchMsgs(coreSession()->user(), text, bufferId, networkId, before, limit);
+    for (const Message& msg : msgs)
+        result << QVariant::fromValue(msg);
+    return result;
+}

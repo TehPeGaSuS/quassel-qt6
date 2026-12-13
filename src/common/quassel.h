@@ -147,6 +147,8 @@ public:
         BufferMute,           ///< Muted buffers, stored in the core and synced to all clients
         SyncedSettings,       ///< Per-user settings (e.g. per-chat message filters) stored in the core
         LogExport,            ///< Log exports built by the core in the background, downloaded by clients
+        Typing,               ///< IRCv3 typing notifications relayed between clients and IRC
+        HistorySearch,        ///< Search the whole stored history on the core
     };
     Q_ENUM(Feature)
 

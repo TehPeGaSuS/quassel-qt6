@@ -839,6 +839,32 @@ void CoreUserInputHandler::handleMonitor(const BufferInfo& bufferInfo, const QSt
     network()->monitorCommand(msg);
 }
 
+void CoreUserInputHandler::handleTyping(const BufferInfo& bufferInfo, const QString& msg)
+{
+    const QString state = msg.trimmed().toLower();
+    if (state != QLatin1String("active") && state != QLatin1String("paused") && state != QLatin1String("done"))
+        return;
+    if (bufferInfo.type() != BufferInfo::ChannelBuffer && bufferInfo.type() != BufferInfo::QueryBuffer)
+        return;
+    if (!network()->isConnected() || !network()->capEnabled(IrcCap::MESSAGE_TAGS))
+        return;
+
+    // CLIENTTAGDENY=*,-typing denies all client tags except typing; plain "typing" denies it
+    const QStringList deny = network()->support("CLIENTTAGDENY").split(',', Qt::SkipEmptyParts);
+    bool denied = deny.contains("*");
+    if (deny.contains("-typing"))
+        denied = false;
+    if (deny.contains("typing"))
+        denied = true;
+    if (denied)
+        return;
+
+    const QString target = bufferInfo.bufferName();
+    if (target.isEmpty() || target.contains(' '))
+        return;
+    emit putRawLine(serverEncode(QStringLiteral("@+typing=%1 TAGMSG %2").arg(state, target)));
+}
+
 void CoreUserInputHandler::handleSetname(const BufferInfo& bufferInfo, const QString& msg)
 {
     Q_UNUSED(bufferInfo)

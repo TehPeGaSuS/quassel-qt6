@@ -40,6 +40,7 @@
 
 // IRCv3 capabilities
 #include "irccap.h"
+#include "irctags.h"
 
 CoreSessionEventProcessor::CoreSessionEventProcessor(CoreSession* session)
     : BasicHandler("handleCtcp", session)
@@ -957,6 +958,23 @@ void CoreSessionEventProcessor::processIrcEvent005(IrcEvent* e)
 
     if (monitorAnnounced)
         coreNetwork(e)->monitorSupportAnnounced();
+}
+
+/* TAGMSG: relay IRCv3 typing notifications to clients that support them */
+void CoreSessionEventProcessor::processIrcEventTagmsg(IrcEvent* e)
+{
+    if (e->testFlag(EventManager::Self) || e->params().isEmpty())
+        return;
+    const auto tags = e->tags();
+    QString state = tags.value(IrcTags::TYPING);
+    if (state.isEmpty())
+        state = tags.value(IrcTags::DRAFT_TYPING);
+    if (state != QLatin1String("active") && state != QLatin1String("paused") && state != QLatin1String("done"))
+        return;
+    const QString nick = nickFromMask(e->prefix());
+    if (nick.isEmpty())
+        return;
+    coreSession()->relayTyping(e->network()->networkId(), e->params().at(0), nick, state);
 }
 
 /* RPL_UMODEIS - "<user_modes> [<user_mode_params>]" */

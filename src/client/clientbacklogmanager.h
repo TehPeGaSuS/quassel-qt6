@@ -43,6 +43,7 @@ public slots:
     QVariantList requestBacklog(BufferId bufferId, MsgId first = -1, MsgId last = -1, int limit = -1, int additional = 0) override;
     void receiveBacklog(BufferId bufferId, MsgId first, MsgId last, int limit, int additional, QVariantList msgs) override;
     void receiveBacklogAll(MsgId first, MsgId last, int limit, int additional, QVariantList msgs) override;
+    void receiveSearch(QString text, BufferId bufferId, NetworkId networkId, MsgId before, int limit, QVariantList msgs) override;
 
     void requestInitialBacklog();
 
@@ -50,6 +51,7 @@ public slots:
     void checkForBacklog(const BufferIdList& bufferIds);
 
 signals:
+    void searchResults(const QString& text, BufferId bufferId, NetworkId networkId, MsgId before, const QList<Message>& messages);
     void messagesReceived(BufferId bufferId, int count) const;
     void messagesRequested(const QString&) const;
     void messagesProcessed(const QString&) const;

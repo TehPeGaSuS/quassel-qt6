@@ -23,7 +23,10 @@
 #include <QHash>
 #include <QIcon>
 #include <QMap>
+#include <QPointer>
+#include <QStringList>
 #include <QTextCharFormat>
+#include <QTimer>
 
 #include "abstractitemview.h"
 #include "action.h"
@@ -33,6 +36,10 @@
 #include "network.h"
 
 #include "ui_inputwidget.h"
+
+class FileUploader;
+class QLabel;
+class QToolButton;
 
 class MultiLineEdit;
 
@@ -117,6 +124,17 @@ private slots:
     void setMultiLineEnabled(const QVariant&);
     void setScrollBarsEnabled(const QVariant&);
     void onTextEntered(const QString& text);
+    void onInputTextChanged();
+    void typingIdle();
+    void updateStatusLine();
+    void typingChanged(NetworkId networkId, const QString& target);
+    void setSendTyping(const QVariant& v);
+    void setShowTyping(const QVariant& v);
+    void uploadFiles(const QStringList& paths);
+    void uploadImage(const QImage& image);
+    void chooseFilesToUpload();
+    void uploadNext();
+    void updateUploadButton(const QVariant& = {});
     void changeNick(const QString& newNick) const;
 
     void setNetwork(NetworkId networkId);
@@ -203,6 +221,34 @@ private:
     };
 
     QMap<BufferId, HistoryState> historyMap;
+
+    // Typing notifications
+    void sendTyping(const BufferInfo& bufferInfo, const QString& state);
+    bool _sendTyping{true};
+    bool _suppressTyping{false};
+    bool _showTyping{true};
+    QString _typingState{"done"};
+    BufferInfo _typingBuffer;
+    qint64 _lastActiveSent{0};
+    QTimer _typingIdleTimer;
+
+    // Status line above the input (typing, uploads)
+    QLabel* _statusLine{nullptr};
+    QString _uploadStatus;
+    QTimer _uploadStatusTimer;
+
+    // File uploads
+    bool confirmUpload(const QString& what);
+    void setUploadStatus(const QString& text, int clearAfterMs = 0);
+    QToolButton* _uploadButton{nullptr};
+    FileUploader* _uploader{nullptr};
+    struct PendingUpload
+    {
+        QString path;  // or, for pasted images:
+        QByteArray data;
+        QString name;
+    };
+    QList<PendingUpload> _uploadQueue;
 };
 
 class MouseWheelFilter : public QObject

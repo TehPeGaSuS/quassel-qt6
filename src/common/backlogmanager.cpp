@@ -44,6 +44,12 @@ QVariantList BacklogManager::requestBacklogAll(MsgId first, MsgId last, int limi
     return QVariantList();
 }
 
+QVariantList BacklogManager::requestSearch(QString text, BufferId bufferId, NetworkId networkId, MsgId before, int limit)
+{
+    REQUEST(ARG(text), ARG(bufferId), ARG(networkId), ARG(before), ARG(limit))
+    return QVariantList();
+}
+
 QVariantList BacklogManager::requestBacklogAllFiltered(MsgId first, MsgId last, int limit, int additional, int type, int flags)
 {
     REQUEST(ARG(first), ARG(last), ARG(limit), ARG(additional), ARG(type), ARG(flags))

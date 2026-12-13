@@ -72,6 +72,7 @@
 #include "coreconnectionstatuswidget.h"
 #include "coreinfodlg.h"
 #include "clientlogexportmanager.h"
+#include "historysearchdlg.h"
 #include "logexportdlg.h"
 #include "debugbufferviewoverlay.h"
 #include "debuglogdlg.h"
@@ -122,6 +123,7 @@
 #include "settingspages/aliasessettingspage.h"
 #include "settingspages/appearancesettingspage.h"
 #include "settingspages/backlogsettingspage.h"
+#include "settingspages/fileuploadsettingspage.h"
 #include "settingspages/bufferviewsettingspage.h"
 #include "settingspages/chatmonitorsettingspage.h"
 #include "settingspages/chatviewcolorsettingspage.h"
@@ -369,6 +371,9 @@ void MainWin::setupActions()
     coll->addAction("ConfigureBufferViews", new Action(tr("&Configure Chat Lists..."), coll, this, &MainWin::onConfigureViewsTriggered));
 
     coll->addAction("ToggleSearchBar", new Action(icon::get("edit-find"), tr("Show &Search Bar"), coll, QKeySequence::Find))->setCheckable(true);
+    coll->addAction("SearchHistory",
+                    new Action(icon::get("edit-find"), tr("Search &History..."), coll, this, &MainWin::showHistorySearch,
+                               QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F)));
     coll->addAction("MarkAllChatsRead", new Action(icon::get("mail-mark-read"), tr("Mark &All Chats as Read"), coll, this, []() {
                         if (!Client::networkModel())
                             return;
@@ -615,6 +620,7 @@ void MainWin::setupMenus()
     _viewMenu->addAction(coll->action("ToggleMenuBar"));
     _viewMenu->addAction(coll->action("ToggleStatusBar"));
     _viewMenu->addAction(coll->action("ToggleSearchBar"));
+    _viewMenu->addAction(coll->action("SearchHistory"));
     _viewMenu->addSeparator();
     _viewMenu->addAction(coll->action("MarkAllChatsRead"));
     _viewMenu->addSeparator();
@@ -1257,6 +1263,7 @@ void MainWin::setConnectedState()
     coll->action("ChangePassword")->setEnabled(true);
     coll->action("CoreInfo")->setEnabled(true);
     coll->action("LogExports")->setEnabled(Client::logExportManager() != nullptr);
+    coll->action("SearchHistory")->setEnabled(Client::isCoreFeatureEnabled(Quassel::Feature::HistorySearch));
     if (ClientLogExportManager* exports = Client::logExportManager()) {
         connect(exports, &ClientLogExportManager::downloadFinished, this, [this](const QString&, bool ok, const QString& error) {
             statusBar()->showMessage(ok ? tr("Log export downloaded.") : tr("Log export download failed: %1").arg(error), 10000);
@@ -1380,6 +1387,9 @@ void MainWin::setDisconnectedState()
     coll->action("DisconnectCore")->setEnabled(false);
     coll->action("CoreInfo")->setEnabled(false);
     coll->action("LogExports")->setEnabled(false);
+    coll->action("SearchHistory")->setEnabled(false);
+    if (_historySearchDlg)
+        _historySearchDlg->close();
     coll->action("ChangePassword")->setEnabled(false);
     //_viewMenu->setEnabled(false);
     statusBar()->showMessage(tr("Not connected to core."));
@@ -1547,6 +1557,20 @@ void MainWin::showLogExportDlg()
     _logExportDlg->activateWindow();
 }
 
+void MainWin::showHistorySearch()
+{
+    if (!Client::isCoreFeatureEnabled(Quassel::Feature::HistorySearch)) {
+        QMessageBox::information(this, tr("Search History"), tr("This core can't search the history (it needs a newer quassel-qt6 core)."));
+        return;
+    }
+    if (!_historySearchDlg)
+        _historySearchDlg = new HistorySearchDlg(this);
+    _historySearchDlg->setCurrentBuffer(Client::bufferModel()->currentIndex().data(NetworkModel::BufferInfoRole).value<BufferInfo>());
+    _historySearchDlg->show();
+    _historySearchDlg->raise();
+    _historySearchDlg->activateWindow();
+}
+
 void MainWin::startLogExport(const QString& scope, const QVariantList& ids, const QString& title)
 {
     if (LogExportDlg::startExport(this, scope, ids, title))
@@ -1582,6 +1606,7 @@ void MainWin::showSettingsDlg()
     dlg->registerSettingsPage(new ItemViewSettingsPage(dlg));
     dlg->registerSettingsPage(new BufferViewSettingsPage(dlg));
     dlg->registerSettingsPage(new InputWidgetSettingsPage(dlg));
+    dlg->registerSettingsPage(new FileUploadSettingsPage(dlg));
     dlg->registerSettingsPage(new TopicWidgetSettingsPage(dlg));
 #ifdef HAVE_SONNET
     dlg->registerSettingsPage(new SonnetSettingsPage(dlg));

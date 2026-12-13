@@ -45,6 +45,44 @@
     </layout>
    </item>
    <item>
+    <widget class="QCheckBox" name="sendTyping">
+     <property name="toolTip">
+      <string>Sends IRCv3 typing notifications while you type in channels and queries (needs server support)</string>
+     </property>
+     <property name="text">
+      <string>Let others see when I'm typing</string>
+     </property>
+     <property name="checked">
+      <bool>true</bool>
+     </property>
+     <property name="settingsKey" stdset="0">
+      <string notr="true">SendTypingNotifications</string>
+     </property>
+     <property name="defaultValue" stdset="0">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QCheckBox" name="showTyping">
+     <property name="toolTip">
+      <string>Shows "nick is typing…" above the input line</string>
+     </property>
+     <property name="text">
+      <string>Show when others are typing</string>
+     </property>
+     <property name="checked">
+      <bool>true</bool>
+     </property>
+     <property name="settingsKey" stdset="0">
+      <string notr="true">ShowTypingNotifications</string>
+     </property>
+     <property name="defaultValue" stdset="0">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
     <widget class="QCheckBox" name="enablePerBufferHistory">
      <property name="text">
       <string>Enable per chat history</string>

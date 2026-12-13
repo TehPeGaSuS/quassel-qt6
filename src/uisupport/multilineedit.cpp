@@ -21,9 +21,12 @@
 #include "multilineedit.h"
 
 #include <QApplication>
+#include <QImage>
+#include <QMimeData>
 #include <QMessageBox>
 #include <QRegularExpression>
 #include <QScrollBar>
+#include <QUrl>
 
 #include "actioncollection.h"
 #include "bufferview.h"
@@ -799,4 +802,45 @@ void MultiLineEdit::addCompletionSpace()
     // Inserting the space emits textChanged, which should not disable removal
     _completionSpace = 2;
     insertPlainText(" ");
+}
+
+namespace {
+QStringList localFiles(const QMimeData* source)
+{
+    QStringList paths;
+    if (!source->hasUrls())
+        return paths;
+    for (const QUrl& url : source->urls()) {
+        if (!url.isLocalFile())
+            return {};  // a mix with web links: insert as text
+        paths << url.toLocalFile();
+    }
+    return paths;
+}
+}  // namespace
+
+bool MultiLineEdit::canInsertFromMimeData(const QMimeData* source) const
+{
+    if (_fileHandling && (!localFiles(source).isEmpty() || source->hasImage()))
+        return true;
+    return MultiLineEditParent::canInsertFromMimeData(source);
+}
+
+void MultiLineEdit::insertFromMimeData(const QMimeData* source)
+{
+    if (_fileHandling) {
+        const QStringList files = localFiles(source);
+        if (!files.isEmpty()) {
+            emit filesPasted(files);
+            return;
+        }
+        if (source->hasImage() && !source->hasText()) {
+            const QImage image = qvariant_cast<QImage>(source->imageData());
+            if (!image.isNull()) {
+                emit imagePasted(image);
+                return;
+            }
+        }
+    }
+    MultiLineEditParent::insertFromMimeData(source);
 }

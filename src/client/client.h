@@ -51,6 +51,7 @@ class BufferModel;
 class BufferSyncer;
 class SyncedSettings;
 class ClientLogExportManager;
+class TypingTracker;
 class BufferViewOverlay;
 class ClientAliasManager;
 class ClientBacklogManager;
@@ -140,6 +141,7 @@ public:
     static SyncedSettings* syncedSettings();
     //! Null unless the core supports log exports
     static ClientLogExportManager* logExportManager() { return instance()->_logExportManager; }
+    static TypingTracker* typingTracker() { return instance()->_typingTracker; }
 
     static inline CoreAccountModel* coreAccountModel() { return instance()->_coreAccountModel; }
     static inline CoreConnection* coreConnection() { return instance()->_coreConnection; }
@@ -286,6 +288,7 @@ private slots:
     void connectionStateChanged(CoreConnection::ConnectionState);
 
     void recvMessage(const Message& message);
+    void recvTyping(NetworkId networkId, const QString& target, const QString& nick, const QString& state);
     void recvStatusMsg(QString network, QString message);
 
     void networkDestroyed();
@@ -342,6 +345,7 @@ private:
 
     CoreAccountModel* _coreAccountModel{nullptr};
     CoreConnection* _coreConnection{nullptr};
+    TypingTracker* _typingTracker{nullptr};
 
     ClientMode clientMode{};
 

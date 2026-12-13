@@ -66,6 +66,8 @@ public slots:
     void handleMe(const BufferInfo& bufferInfo, const QString& text);
     void handleMode(const BufferInfo& bufferInfo, const QString& text);
     void handleMonitor(const BufferInfo& bufferInfo, const QString& text);
+    //! Sent by clients: TYPING active|paused|done (IRCv3 +typing, if the server allows the tag)
+    void handleTyping(const BufferInfo& bufferInfo, const QString& text);
     void handleMsg(const BufferInfo& bufferInfo, const QString& text);
     void handleNick(const BufferInfo& bufferInfo, const QString& text);
     void handleNotice(const BufferInfo& bufferInfo, const QString& text);
