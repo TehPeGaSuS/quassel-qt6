@@ -121,6 +121,8 @@ QVariant ChatLineModelItem::senderData(int role) const
     switch (role) {
     case ChatLineModel::DisplayRole:
         return _styledMsg.decoratedSender();
+    case ChatLineModel::AvatarUrlRole:
+        return _styledMsg.avatarUrl();
     case ChatLineModel::EditRole:
         return _styledMsg.plainSender();
     case ChatLineModel::BackgroundRole:

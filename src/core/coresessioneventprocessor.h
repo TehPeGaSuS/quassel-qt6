@@ -76,6 +76,13 @@ public:
     Q_INVOKABLE void processIrcEvent265(IrcEvent* event);         // RPL_LOCALUSERS
     Q_INVOKABLE void processIrcEvent266(IrcEvent* event);         // RPL_GLOBALUSERS
     Q_INVOKABLE void processIrcEventTagmsg(IrcEvent* event);      // TAGMSG (typing notifications)
+    Q_INVOKABLE void processIrcEventMetadata(IrcEvent* event);    // METADATA (avatars)
+    Q_INVOKABLE void processIrcEvent761(IrcEvent* event);         // RPL_KEYVALUE
+    Q_INVOKABLE void processIrcEvent762(IrcEvent* event);         // RPL_METADATAEND
+    Q_INVOKABLE void processIrcEvent765(IrcEvent* event);         // ERR_TARGETINVALID
+    Q_INVOKABLE void processIrcEvent766(IrcEvent* event);         // ERR_NOMATCHINGKEY
+    Q_INVOKABLE void processIrcEvent770(IrcEvent* event);         // RPL_METADATASUBOK
+    Q_INVOKABLE void processIrcEvent775(IrcEvent* event);         // ERR_METADATARATELIMIT
     Q_INVOKABLE void processIrcEvent301(IrcEvent* event);         // RPL_AWAY
     Q_INVOKABLE void processIrcEvent305(IrcEvent* event);         // RPL_UNAWAY
     Q_INVOKABLE void processIrcEvent306(IrcEvent* event);         // RPL_NOWAWAY

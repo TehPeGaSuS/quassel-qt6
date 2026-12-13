@@ -113,6 +113,7 @@ public:
         IrcEventFail,        ///< IRCv3 standard reply: FAIL
         IrcEventWarn,        ///< IRCv3 standard reply: WARN
         IrcEventNote,        ///< IRCv3 standard reply: NOTE
+        IrcEventMetadata,    ///< IRCv3 draft/metadata change notification
         IrcEventRawPrivmsg,  ///< Undecoded privmsg (still needs CTCP parsing)
         IrcEventRawNotice,   ///< Undecoded notice (still needs CTCP parsing)
         IrcEventUnknown,     ///< Unknown non-numeric cmd

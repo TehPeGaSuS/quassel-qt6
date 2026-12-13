@@ -512,6 +512,19 @@ public:
     //! ISUPPORT announced MONITOR (also repeated by bouncers after reconnecting to the server)
     void monitorSupportAnnounced();
 
+    // Avatars from IRCv3 metadata (key "avatar"). Works without the draft/metadata cap, which
+    // bouncers like ZNC don't pass on: SUB and GET are plain commands.
+    //! ISUPPORT announced METADATA: subscribe to avatar changes
+    void metadataSupportAnnounced();
+    //! A METADATA notification or 761 reply for a nick; empty url = avatar removed
+    void setAvatar(const QString& nick, const QString& url);
+    void renameAvatar(const QString& oldNick, const QString& newNick);
+    //! Known avatar URL for nick; if unknown and request is true, asks the server once
+    QString avatarFor(const QString& nick, bool request);
+    //! Automatic metadata replies that shouldn't be shown in the status buffer
+    bool isAutoMetadataReply(const QString& target, const QString& key) const;
+    bool takeMetadataSubEnd();
+
 private:
     QStringList monitorList() const;
     void setMonitorList(const QStringList& nicks);
@@ -523,6 +536,9 @@ private:
     bool monitorUsable(bool report);
     void syncMonitorList();
     void sendMonitor(char op, const QStringList& nicks);
+    QHash<QString, QString> _avatars;  // lower-case nick -> avatar URL
+    QSet<QString> _avatarRequested;    // lower-case nicks we sent METADATA GET for
+    bool _metadataSubPending{false};    // our SUB's 762 "end of metadata" is still to come
     QSet<QString> _monitorSeen;      // lower-case nicks the server has reported since connecting
     QSet<QString> _monitorOnline;    // lower-case nicks currently reported online
     QSet<QString> _monitorAnnounce;  // just added: announce their first report

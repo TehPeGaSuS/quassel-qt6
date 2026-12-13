@@ -37,6 +37,9 @@ class LinkPreviewItem : public QGraphicsObject
     Q_OBJECT
 
 public:
+    //! Loopback, LAN, link-local etc.: never fetched
+    static bool isLocalHost(const QUrl& url);
+
     explicit LinkPreviewItem(const QUrl& url, QGraphicsItem* parent = nullptr);
     ~LinkPreviewItem() override;
 
@@ -64,7 +67,6 @@ private:
     void show(const Preview& preview);
     void relayout();
 
-    static bool isLocalHost(const QUrl& url);
     static Preview parseHtml(const QByteArray& html, const QUrl& base);
 
     QUrl _url;

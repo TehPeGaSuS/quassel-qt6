@@ -349,6 +349,9 @@ void CoreNetwork::connectToIrc(bool reconnecting)
     _capRequestSent.clear();
     _capRequestTimer.stop();
     _historyBatches.clear();
+    _avatars.clear();
+    _avatarRequested.clear();
+    _metadataSubPending = false;
     _saslMechanism.clear();
     _saslScramFailed = false;
 
@@ -2461,4 +2464,67 @@ void CoreNetwork::handleMonitorListFull(const QStringList& nicks)
 {
     for (const QString& nick : nicks)
         _monitorAnnounce.remove(nick.toLower());
+}
+
+// ---------------------------------------------------------------------------------------------
+// Avatars (IRCv3 metadata)
+
+void CoreNetwork::metadataSupportAnnounced()
+{
+    if (!isConnected())
+        return;
+    _metadataSubPending = true;
+    putRawLine(serverEncode(QStringLiteral("METADATA * SUB avatar")), true);
+}
+
+void CoreNetwork::setAvatar(const QString& nick, const QString& url)
+{
+    if (nick.isEmpty() || isChannelName(nick))
+        return;
+    const QUrl parsed(url, QUrl::StrictMode);
+    if (url.isEmpty() || url.size() > 1024 || !parsed.isValid() || (parsed.scheme() != "https" && parsed.scheme() != "http"))
+        _avatars.remove(nick.toLower());
+    else
+        _avatars[nick.toLower()] = url;
+}
+
+void CoreNetwork::renameAvatar(const QString& oldNick, const QString& newNick)
+{
+    const QString oldKey = oldNick.toLower();
+    const QString newKey = newNick.toLower();
+    if (oldKey == newKey)
+        return;
+    if (_avatars.contains(oldKey))
+        _avatars[newKey] = _avatars.take(oldKey);
+    else
+        _avatars.remove(newKey);
+    if (_avatarRequested.remove(oldKey))
+        _avatarRequested.insert(newKey);
+    else
+        _avatarRequested.remove(newKey);
+}
+
+QString CoreNetwork::avatarFor(const QString& nick, bool request)
+{
+    const QString key = nick.toLower();
+    auto it = _avatars.constFind(key);
+    if (it != _avatars.constEnd())
+        return *it;
+    if (request && isConnected() && !nick.isEmpty() && !support("METADATA").isNull() && !_avatarRequested.contains(key)) {
+        _avatarRequested.insert(key);
+        putRawLine(serverEncode(QStringLiteral("METADATA %1 GET avatar").arg(nick)));
+    }
+    return {};
+}
+
+bool CoreNetwork::isAutoMetadataReply(const QString& target, const QString& key) const
+{
+    return key.compare(QLatin1String("avatar"), Qt::CaseInsensitive) == 0 || _avatarRequested.contains(target.toLower());
+}
+
+bool CoreNetwork::takeMetadataSubEnd()
+{
+    const bool pending = _metadataSubPending;
+    _metadataSubPending = false;
+    return pending;
 }

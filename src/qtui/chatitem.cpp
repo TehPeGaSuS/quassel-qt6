@@ -20,6 +20,10 @@
 
 #include "chatitem.h"
 
+#include <QPainterPath>
+
+#include "avatarcache.h"
+
 #include <algorithm>
 #include <iterator>
 
@@ -547,6 +551,35 @@ void SenderChatItem::initLayout(QTextLayout* layout) const
     doLayout(layout);
 }
 
+QString SenderChatItem::avatarUrl() const
+{
+    if (!chatScene()->showAvatars())
+        return {};
+    return data(ChatLineModel::AvatarUrlRole).toString();
+}
+
+qreal SenderChatItem::avatarSpace() const
+{
+    if (avatarUrl().isEmpty())
+        return 0;
+    return std::round(height()) + 4;
+}
+
+void SenderChatItem::hoverMoveEvent(QGraphicsSceneHoverEvent* event)
+{
+    const QString url = avatarUrl();
+    if (!url.isEmpty() && _avatarRect.contains(event->pos()))
+        AvatarCache::instance()->showPopup(url, event->screenPos());
+    else
+        AvatarCache::instance()->hidePopup();
+}
+
+void SenderChatItem::hoverLeaveEvent(QGraphicsSceneHoverEvent* event)
+{
+    Q_UNUSED(event);
+    AvatarCache::instance()->hidePopup();
+}
+
 void SenderChatItem::paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget)
 {
     Q_UNUSED(option);
@@ -554,6 +587,34 @@ void SenderChatItem::paint(QPainter* painter, const QStyleOptionGraphicsItem* op
     painter->save();
     painter->setClipRect(boundingRect());
     paintBackground(painter);
+
+    // Small round avatar right in front of the nick (the nick is right-aligned)
+    _avatarRect = QRectF();
+    const QString url = avatarUrl();
+    if (!url.isEmpty()) {
+        const qreal space = avatarSpace();
+        const qreal size = qMax<qreal>(8, space - 6);
+        const qreal textLeft = pos().x() + width() - qMin<qreal>(layout()->minimumWidth(), width());
+        const qreal left = qMax(pos().x(), textLeft - space);
+        _avatarRect = QRectF(left + 1, pos().y() + (height() - size) / 2, size, size);
+        const QPixmap pm = AvatarCache::instance()->pixmap(url);
+        if (!pm.isNull()) {
+            painter->save();
+            painter->setRenderHint(QPainter::Antialiasing);
+            painter->setRenderHint(QPainter::SmoothPixmapTransform);
+            QPainterPath circle;
+            circle.addEllipse(_avatarRect);
+            painter->setClipPath(circle, Qt::IntersectClip);
+            painter->drawPixmap(_avatarRect, pm, QRectF(pm.rect()));
+            painter->restore();
+        }
+        // A nick too long for the column must not run over the avatar
+        if (textLeft < left + space) {
+            QRectF textClip = boundingRect();
+            textClip.setLeft(left + space);
+            painter->setClipRect(textClip);
+        }
+    }
 
     qreal layoutWidth = layout()->minimumWidth();
     qreal offset = 0;

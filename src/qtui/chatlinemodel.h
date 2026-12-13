@@ -35,7 +35,8 @@ public:
     {
         WrapListRole = MessageModel::UserRole,
         MsgLabelRole,
-        SelectedBackgroundRole
+        SelectedBackgroundRole,
+        AvatarUrlRole  //!< sender column: IRCv3 metadata avatar URL (may be empty)
     };
 
     ChatLineModel(QObject* parent = nullptr);

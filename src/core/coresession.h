@@ -284,7 +284,7 @@ private:
      * @param sender The hostmask of the sender
      * @param networkId The network the user is on
      */
-    QString avatarUrl(const QString& sender, NetworkId networkId) const;
+    QString avatarUrl(const QString& sender, NetworkId networkId, Message::Type type) const;
     QList<RawMessage> _messageQueue;
     bool _processMessages;
     CoreIgnoreListManager _ignoreListManager;

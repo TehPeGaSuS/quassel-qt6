@@ -633,6 +633,7 @@ void CoreSessionEventProcessor::lateProcessIrcEventNick(IrcEvent* e)
         // otherwise the client would rename the buffer, see that the assigned ircuser doesn't match anymore
         // and remove the ircuser from the querybuffer leading to a wrong on/offline state
         ircuser->setNick(newnick);
+        coreNetwork(e)->renameAvatar(oldnick, newnick);
         coreSession()->renameBuffer(e->networkId(), newnick, oldnick);
     }
 }
@@ -950,12 +951,14 @@ void CoreSessionEventProcessor::processIrcEvent005(IrcEvent* e)
         return;
 
     QString key, value;
+    bool metadataAnnounced = false;
     bool monitorAnnounced = false;
     for (int i = 0; i < e->params().count() - 1; i++) {
         QString key = e->params()[i].section("=", 0, 0);
         QString value = e->params()[i].section("=", 1);
         e->network()->addSupport(key, value);
         monitorAnnounced = monitorAnnounced || key == QLatin1String("MONITOR");
+        metadataAnnounced = metadataAnnounced || key == QLatin1String("METADATA");
     }
 
     /* determine our prefixes here to get an accurate result */
@@ -963,6 +966,65 @@ void CoreSessionEventProcessor::processIrcEvent005(IrcEvent* e)
 
     if (monitorAnnounced)
         coreNetwork(e)->monitorSupportAnnounced();
+    if (metadataAnnounced)
+        coreNetwork(e)->metadataSupportAnnounced();
+}
+
+/* METADATA <target> <key> <visibility> [:<value>]: a subscribed key changed */
+void CoreSessionEventProcessor::processIrcEventMetadata(IrcEvent* e)
+{
+    e->setFlag(EventManager::Silent);
+    if (e->params().count() < 3)
+        return;
+    if (e->params()[1].compare(QLatin1String("avatar"), Qt::CaseInsensitive) != 0)
+        return;
+    coreNetwork(e)->setAvatar(e->params()[0], e->params().count() > 3 ? e->params()[3] : QString());
+}
+
+/* RPL_KEYVALUE: "<target> <key> <visibility> :<value>" */
+void CoreSessionEventProcessor::processIrcEvent761(IrcEvent* e)
+{
+    if (e->params().count() < 3)
+        return;
+    const QString target = e->params()[0];
+    const QString key = e->params()[1];
+    if (key.compare(QLatin1String("avatar"), Qt::CaseInsensitive) == 0)
+        coreNetwork(e)->setAvatar(target, e->params().count() > 3 ? e->params()[3] : QString());
+    if (coreNetwork(e)->isAutoMetadataReply(target, key))
+        e->setFlag(EventManager::Silent);
+}
+
+/* RPL_METADATAEND: our SUB's end marker */
+void CoreSessionEventProcessor::processIrcEvent762(IrcEvent* e)
+{
+    if (coreNetwork(e)->takeMetadataSubEnd())
+        e->setFlag(EventManager::Silent);
+}
+
+/* ERR_TARGETINVALID "<target> :invalid metadata target", ERR_NOMATCHINGKEY "<target> <key> :no matching key",
+   RPL_METADATASUBOK ":<key>", ERR_METADATARATELIMIT "<target> <key> <retry> :msg" */
+void CoreSessionEventProcessor::processIrcEvent765(IrcEvent* e)
+{
+    if (!e->params().isEmpty() && coreNetwork(e)->isAutoMetadataReply(e->params()[0], QString()))
+        e->setFlag(EventManager::Silent);
+}
+
+void CoreSessionEventProcessor::processIrcEvent766(IrcEvent* e)
+{
+    if (e->params().count() >= 2 && coreNetwork(e)->isAutoMetadataReply(e->params()[0], e->params()[1]))
+        e->setFlag(EventManager::Silent);
+}
+
+void CoreSessionEventProcessor::processIrcEvent770(IrcEvent* e)
+{
+    if (!e->params().isEmpty() && e->params().first().compare(QLatin1String("avatar"), Qt::CaseInsensitive) == 0)
+        e->setFlag(EventManager::Silent);
+}
+
+void CoreSessionEventProcessor::processIrcEvent775(IrcEvent* e)
+{
+    if (e->params().count() >= 2 && coreNetwork(e)->isAutoMetadataReply(e->params()[0], e->params()[1]))
+        e->setFlag(EventManager::Silent);
 }
 
 /* TAGMSG: relay IRCv3 typing notifications to clients that support them */

@@ -197,6 +197,16 @@ protected:
     void paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget = nullptr) override;
     inline int type() const override { return ChatScene::SenderChatItemType; }
     void initLayout(QTextLayout* layout) const override;
+    void hoverMoveEvent(QGraphicsSceneHoverEvent* event) override;
+    void hoverLeaveEvent(QGraphicsSceneHoverEvent* event) override;
+
+public:
+    //! Extra width an avatar needs in front of the nick (0 if this line has none or they're off)
+    qreal avatarSpace() const;
+
+private:
+    QString avatarUrl() const;
+    QRectF _avatarRect;  //!< where the avatar was last drawn, in line coordinates
 };
 
 // ************************************************************

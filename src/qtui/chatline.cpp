@@ -293,6 +293,14 @@ void ChatLine::hoverLeaveEvent(QGraphicsSceneHoverEvent* event)
 void ChatLine::hoverMoveEvent(QGraphicsSceneHoverEvent* event)
 {
     ChatItem* item = mouseEventTargetItem(event->pos());
+    if (item != _hoverItem) {
+        // Moving from one column to another: the first one gets its leave event
+        if (_hoverItem)
+            _hoverItem->hoverLeaveEvent(event);
+        _hoverItem = item;
+        if (item)
+            item->hoverEnterEvent(event);
+    }
     if (item)
         item->hoverMoveEvent(event);
 }

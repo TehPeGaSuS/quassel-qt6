@@ -410,7 +410,7 @@ void CoreSession::processMessages()
                     rawMsg.sender,
                     senderPrefixes(rawMsg.sender, bufferInfo),
                     realName(rawMsg.sender, rawMsg.networkId),
-                    avatarUrl(rawMsg.sender, rawMsg.networkId),
+                    avatarUrl(rawMsg.sender, rawMsg.networkId, rawMsg.type),
                     rawMsg.flags);
         if (Core::storeMessage(msg))
             emit displayMsg(msg);
@@ -442,7 +442,7 @@ void CoreSession::processMessages()
                         rawMsg.sender,
                         senderPrefixes(rawMsg.sender, bufferInfo),
                         realName(rawMsg.sender, rawMsg.networkId),
-                        avatarUrl(rawMsg.sender, rawMsg.networkId),
+                        avatarUrl(rawMsg.sender, rawMsg.networkId, rawMsg.type),
                         rawMsg.flags);
             messages << msg;
         }
@@ -466,7 +466,7 @@ void CoreSession::processMessages()
                         rawMsg.sender,
                         senderPrefixes(rawMsg.sender, bufferInfo),
                         realName(rawMsg.sender, rawMsg.networkId),
-                        avatarUrl(rawMsg.sender, rawMsg.networkId),
+                        avatarUrl(rawMsg.sender, rawMsg.networkId, rawMsg.type),
                         rawMsg.flags);
             messages << msg;
         }
@@ -517,16 +517,15 @@ QString CoreSession::realName(const QString& sender, NetworkId networkId) const
     return currentUser->realName();
 }
 
-QString CoreSession::avatarUrl(const QString& sender, NetworkId networkId) const
+QString CoreSession::avatarUrl(const QString& sender, NetworkId networkId, Message::Type type) const
 {
-    Q_UNUSED(sender);
-    Q_UNUSED(networkId);
-    // Currently we do not have a way to retrieve this value yet.
-    //
-    // This likely will require implementing IRCv3's METADATA spec.
-    // See https://ircv3.net/irc/
-    // And https://blog.irccloud.com/avatars/
-    return "";
+    // IRCv3 metadata "avatar" key, see CoreNetwork::avatarFor()
+    CoreNetwork* net = network(networkId);
+    if (!net || !sender.contains('!'))
+        return {};
+    // Only ask the server about people who talk, not everyone who joins or quits
+    const bool request = type == Message::Plain || type == Message::Action || type == Message::Notice;
+    return net->avatarFor(nickFromMask(sender), request);
 }
 
 Protocol::SessionState CoreSession::sessionState() const

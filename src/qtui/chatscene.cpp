@@ -20,6 +20,8 @@
 
 #include "chatscene.h"
 
+#include "avatarcache.h"
+
 #include <utility>
 
 #include <cmath>
@@ -142,6 +144,10 @@ ChatScene::ChatScene(QAbstractItemModel* model, QString idString, qreal width, C
     _autoFitSenderMaxChars = defaultSettings.value("AutoFitSenderMaxChars", 16).toInt();
     defaultSettings.notify("AutoFitSenderMaxChars", this, &ChatScene::autoFitSenderMaxCharsChanged);
 
+    _showAvatars = defaultSettings.value("ShowSenderAvatars", true).toBool();
+    defaultSettings.notify("ShowSenderAvatars", this, &ChatScene::showAvatarsChanged);
+    connect(AvatarCache::instance(), &AvatarCache::avatarLoaded, this, [this]() { update(); });
+
     _clickTimer.setInterval(QApplication::doubleClickInterval());
     _clickTimer.setSingleShot(true);
     connect(&_clickTimer, &QTimer::timeout, this, &ChatScene::clickTimeout);
@@ -180,7 +186,7 @@ void ChatScene::measureColumns(int start, int end)
     for (int i = start; i <= end && i < _lines.count(); i++) {
         ChatLine* line = _lines.at(i);
         _autoTimestampWidth = qMax(_autoTimestampWidth, line->timestampItem()->naturalWidth());
-        _autoSenderWidth = qMax(_autoSenderWidth, line->senderItem()->naturalWidth(_autoFitSenderMaxChars));
+        _autoSenderWidth = qMax(_autoSenderWidth, line->senderItem()->naturalWidth(_autoFitSenderMaxChars) + static_cast<SenderChatItem*>(line->senderItem())->avatarSpace());
     }
 }
 
@@ -1411,6 +1417,15 @@ void ChatScene::timestampFormatStringChanged()
     updateTimestampHasBrackets();
     if (_autoFitColumns)
         QTimer::singleShot(0, this, &ChatScene::remeasureColumns);
+}
+
+void ChatScene::showAvatarsChanged()
+{
+    ChatViewSettings settings;
+    _showAvatars = settings.value("ShowSenderAvatars", true).toBool();
+    if (_autoFitColumns)
+        remeasureColumns();
+    update();
 }
 
 void ChatScene::autoFitSenderMaxCharsChanged()

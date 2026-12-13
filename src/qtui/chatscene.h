@@ -47,6 +47,7 @@ class ChatScene : public QGraphicsScene
     Q_OBJECT
 
 public:
+    bool showAvatars() const { return _showAvatars; }
     enum CutoffMode
     {
         CutoffLeft,
@@ -213,6 +214,7 @@ private slots:
     void timestampFormatStringChanged();
 
     void autoFitSenderMaxCharsChanged();
+    void showAvatarsChanged();
 
     /**
      * Updates the status of whether or not the timestamp format string contains brackets
@@ -263,6 +265,7 @@ private:
     qreal _autoTimestampWidth{0};
     qreal _autoSenderWidth{0};
     int _autoFitSenderMaxChars{16};
+    bool _showAvatars{true};
     CutoffMode _cutoffMode;
     /// Whether to re-add hidden brackets around sender for all message types
     bool _alwaysBracketSender;

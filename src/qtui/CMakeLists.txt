@@ -56,6 +56,7 @@ target_sources(${TARGET} PRIVATE
     verticaldock.cpp
     webpreviewitem.cpp
     linkpreviewitem.cpp
+    avatarcache.cpp
     fileuploader.cpp
     historysearchdlg.cpp
 
