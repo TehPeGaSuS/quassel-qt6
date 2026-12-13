@@ -1291,8 +1291,12 @@ void CoreNetwork::serverCapAcknowledged(const QString& capability)
 
     // Handle core-side configuration
     if (capability == IrcCap::AWAY_NOTIFY) {
-        // away-notify enabled, stop the autoWho timers, handle manually
-        setAutoWhoEnabled(false);
+        // away-notify enabled: no more periodic WHO cycles, the server notifies us instead. Still
+        // finish the queued WHOs: behind a bouncer (CAP NEW) this cap can arrive after we joined
+        // our channels, and those WHOs are the only way to learn away state, accounts and bots.
+        _autoWhoCycleTimer.stop();
+        if (_autoWhoQueue.isEmpty())
+            _autoWhoTimer.stop();
     }
 
     // Handle capabilities that require further messages sent to the IRC server
