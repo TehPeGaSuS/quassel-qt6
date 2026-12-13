@@ -509,6 +509,8 @@ public:
     void monitorCommand(const QString& args);  //!< /MONITOR [+|-] nick[,nick] | C | L
     void handleMonitorStatus(const QStringList& targets, bool online);
     void handleMonitorListFull(const QStringList& nicks);
+    //! ISUPPORT announced MONITOR (also repeated by bouncers after reconnecting to the server)
+    void monitorSupportAnnounced();
 
 private:
     QStringList monitorList() const;

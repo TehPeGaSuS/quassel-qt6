@@ -944,14 +944,19 @@ void CoreSessionEventProcessor::processIrcEvent005(IrcEvent* e)
         return;
 
     QString key, value;
+    bool monitorAnnounced = false;
     for (int i = 0; i < e->params().count() - 1; i++) {
         QString key = e->params()[i].section("=", 0, 0);
         QString value = e->params()[i].section("=", 1);
         e->network()->addSupport(key, value);
+        monitorAnnounced = monitorAnnounced || key == QLatin1String("MONITOR");
     }
 
     /* determine our prefixes here to get an accurate result */
     e->network()->determinePrefixes();
+
+    if (monitorAnnounced)
+        coreNetwork(e)->monitorSupportAnnounced();
 }
 
 /* RPL_UMODEIS - "<user_modes> [<user_mode_params>]" */

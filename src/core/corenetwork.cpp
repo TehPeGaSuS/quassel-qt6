@@ -2445,6 +2445,14 @@ void CoreNetwork::handleMonitorStatus(const QStringList& targets, bool online)
     }
 }
 
+void CoreNetwork::monitorSupportAnnounced()
+{
+    // The 005 lines come after 001, i.e. after networkInitialized() already tried (and found no
+    // MONITOR support yet). A bouncer that reconnected to the server has an empty server-side list.
+    if (isConnected())
+        syncMonitorList();
+}
+
 void CoreNetwork::handleMonitorListFull(const QStringList& nicks)
 {
     for (const QString& nick : nicks)
