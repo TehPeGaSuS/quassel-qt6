@@ -81,6 +81,8 @@ public:
     Q_INVOKABLE void processIrcEvent762(IrcEvent* event);         // RPL_METADATAEND
     Q_INVOKABLE void processIrcEvent765(IrcEvent* event);         // ERR_TARGETINVALID
     Q_INVOKABLE void processIrcEvent766(IrcEvent* event);         // ERR_NOMATCHINGKEY
+    Q_INVOKABLE void processIrcEvent768(IrcEvent* event);         // ERR_KEYNOTSET
+    Q_INVOKABLE void processIrcEvent769(IrcEvent* event);         // ERR_KEYNOPERMISSION
     Q_INVOKABLE void processIrcEvent770(IrcEvent* event);         // RPL_METADATASUBOK
     Q_INVOKABLE void processIrcEvent775(IrcEvent* event);         // ERR_METADATARATELIMIT
     Q_INVOKABLE void processIrcEvent301(IrcEvent* event);         // RPL_AWAY

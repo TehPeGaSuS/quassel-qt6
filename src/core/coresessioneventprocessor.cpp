@@ -1015,6 +1015,17 @@ void CoreSessionEventProcessor::processIrcEvent766(IrcEvent* e)
         e->setFlag(EventManager::Silent);
 }
 
+/* ERR_KEYNOTSET / ERR_KEYNOPERMISSION: "<target> <key> :..." (services refuse avatar lookups) */
+void CoreSessionEventProcessor::processIrcEvent768(IrcEvent* e)
+{
+    processIrcEvent766(e);
+}
+
+void CoreSessionEventProcessor::processIrcEvent769(IrcEvent* e)
+{
+    processIrcEvent766(e);
+}
+
 void CoreSessionEventProcessor::processIrcEvent770(IrcEvent* e)
 {
     if (!e->params().isEmpty() && e->params().first().compare(QLatin1String("avatar"), Qt::CaseInsensitive) == 0)
