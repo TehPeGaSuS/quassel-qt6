@@ -20,6 +20,8 @@
 
 #include "corenetwork.h"
 
+#include "upstreampolicy.h"
+
 #include <algorithm>
 
 #include <QDateTime>
@@ -409,6 +411,12 @@ void CoreNetwork::connectToIrc(bool reconnecting)
         tr("Connecting to %1:%2...").arg(server.host).arg(server.port)
     ));
 
+    if (server.useProxy && UpstreamPolicy::restricted(userId())) {
+        // A proxy would hide the user's own address from the IRC server (and bans wouldn't follow them)
+        failConnection(tr("This core doesn't allow proxies for IRC connections. Turn off the proxy in this network's server settings."));
+        return;
+    }
+
     if (server.useProxy) {
         QNetworkProxy proxy((QNetworkProxy::ProxyType) server.proxyType, server.proxyHost, server.proxyPort, server.proxyUser, server.proxyPass);
         _socket->setProxy(proxy);
@@ -435,17 +443,79 @@ void CoreNetwork::connectToIrc(bool reconnecting)
             _socket->setLocalCertificate(identity->sslCert());
             _socket->setPrivateKey(identity->sslKey());
         }
+    }
+    if (!server.useProxy && UpstreamPolicy::restricted(userId())) {
+        // Per-user source address / IPv6 only: resolve the server ourselves to pick the address
+        const int attempt = ++_upstreamLookupAttempt;
+        QHostInfo::lookupHost(server.host, this, [this, attempt, server](const QHostInfo& info) {
+            if (attempt == _upstreamLookupAttempt)
+                connectResolved(server, info);
+        });
+        return;
+    }
+    if (server.useSsl)
         _socket->connectToHostEncrypted(server.host, server.port);
-    }
-    else {
+    else
         _socket->connectToHost(server.host, server.port);
+}
+
+void CoreNetwork::connectResolved(const Server& server, const QHostInfo& info)
+{
+    if (_shuttingDown || !_socket || _socket->state() != QAbstractSocket::UnconnectedState)
+        return;
+    if (info.error() != QHostInfo::NoError) {
+        failConnection(tr("Can't resolve %1: %2").arg(server.host, info.errorString()));
+        return;
     }
+    const bool v6Only = UpstreamPolicy::ipv6Only(userId());
+    QHostAddress remote;
+    for (const QHostAddress& address : info.addresses()) {
+        if (address.protocol() == QAbstractSocket::IPv6Protocol) {
+            remote = address;
+            break;
+        }
+        if (!v6Only && remote.isNull() && address.protocol() == QAbstractSocket::IPv4Protocol)
+            remote = address;
+    }
+    if (remote.isNull()) {
+        failConnection(v6Only ? tr("%1 has no IPv6 address, and this core only allows IPv6 connections to IRC servers.").arg(server.host)
+                              : tr("Can't resolve %1").arg(server.host));
+        return;
+    }
+
+    QHostAddress local;
+    QString error;
+    if (!UpstreamPolicy::sourceAddress(userId(), remote.protocol(), &local, &error)) {
+        failConnection(error);
+        return;
+    }
+    if (!local.isNull() && !_socket->bind(local, 0)) {
+        failConnection(tr("Can't use this user's address %1: %2. The core's host needs a local route for the range, see the wiki.")
+                           .arg(local.toString(), _socket->errorString()));
+        return;
+    }
+
+    // Connect to the resolved address, but check the TLS certificate against the server's name
+    if (server.useSsl)
+        _socket->connectToHostEncrypted(remote.toString(), server.port, server.host);
+    else
+        _socket->connectToHost(remote, server.port);
+}
+
+void CoreNetwork::failConnection(const QString& reason)
+{
+    _previousConnectionAttemptFailed = true;
+    qWarning() << qPrintable(tr("Could not connect to %1 (%2)").arg(networkName(), reason));
+    showMessage(NetworkInternalMessage(Message::Error, BufferInfo::StatusBuffer, "", tr("Connection failure: %1").arg(reason)));
+    emitConnectionError(reason);
+    onSocketDisconnected();
 }
 
 void CoreNetwork::disconnectFromIrc(bool requested, const QString& reason, bool withReconnect)
 {
     // Disconnecting from the network, should expect a socket close or error
     _disconnectExpected = true;
+    ++_upstreamLookupAttempt;  // drop a pending server lookup (per-user source address)
     _quitRequested = requested;  // see socketDisconnected();
     if (!withReconnect) {
         _autoReconnectTimer.stop();

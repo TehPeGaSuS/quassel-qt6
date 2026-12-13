@@ -20,6 +20,8 @@
 
 #include "core.h"
 
+#include "upstreampolicy.h"
+
 #include <algorithm>
 
 #include <QCoreApplication>
@@ -237,6 +239,10 @@ void Core::init()
 
         connect(&_storageSyncTimer, &QTimer::timeout, this, &Core::syncStorage);
         _storageSyncTimer.start(10 * 60 * 1000);  // 10 minutes
+
+        QString upstreamError;
+        if (!UpstreamPolicy::init(&upstreamError))
+            throw ExitException{EXIT_FAILURE, upstreamError};
 
         // Backlog retention: option, or environment variable as a fallback
         auto retentionOption = [](const QString& option, const char* env) {

@@ -385,6 +385,18 @@ void Quassel::setupCliParser()
             {"delete-empty-pm",
              tr("Once a day, delete private message chats that have no messages left (e.g. after --backlog-retention), "
                 "unless the other person is currently visible. Environment: QUASSEL_DELETE_EMPTY_PM=1.")},
+            {"upstream-user-ip",
+             tr("Give each user their own source address for IRC connections: user N connects from range start + N + 1 "
+                "(like soju). One IPv6 and/or one IPv4 range. Needs a local route for the range, see the wiki. "
+                "Environment: QUASSEL_UPSTREAM_USER_IP."),
+             tr("<cidr>[,<cidr>]")},
+            {"upstream-ipv6-only",
+             tr("Users may only connect to IRC servers over IPv6, and not through per-network proxies. "
+                "Environment: QUASSEL_UPSTREAM_IPV6_ONLY=1.")},
+            {"upstream-ipv4-users",
+             tr("Core users (login names) exempt from --upstream-ipv6-only and allowed to use proxies. "
+                "Environment: QUASSEL_UPSTREAM_IPV4_USERS."),
+             tr("<user>[,...]")},
             {"proxy-cidr", tr("Set IP range from which proxy protocol definitions are allowed"), tr("<address>[,...]"), "::1,127.0.0.1"},
             {"require-ssl", tr("Require SSL for remote (non-loopback) client connections.")},
             {"ssl-cert", tr("Specify the path to the SSL certificate."), tr("path"), "configdir/quasselCert.pem"},

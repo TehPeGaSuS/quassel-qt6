@@ -26,6 +26,7 @@
 #include <QSslError>
 #include <QSslSocket>
 #include <QSet>
+#include <QHostInfo>
 #include <QTimer>
 
 #ifdef HAVE_QCA2
@@ -511,6 +512,15 @@ public:
     void handleMonitorListFull(const QStringList& nicks);
     //! ISUPPORT announced MONITOR (also repeated by bouncers after reconnecting to the server)
     void monitorSupportAnnounced();
+
+private:
+    //! Per-user source address / IPv6 only (UpstreamPolicy): connect once the server name is resolved
+    void connectResolved(const Server& server, const QHostInfo& info);
+    //! A connection attempt failed before reaching the socket: report it and go through the usual retry
+    void failConnection(const QString& reason);
+    int _upstreamLookupAttempt{0};
+
+public:
 
     // Avatars from IRCv3 metadata (key "avatar"). Works without the draft/metadata cap, which
     // bouncers like ZNC don't pass on: SUB and GET are plain commands.
