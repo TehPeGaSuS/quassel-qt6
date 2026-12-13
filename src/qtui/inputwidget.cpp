@@ -381,8 +381,18 @@ void InputWidget::uploadNext()
             uploadNext();
         });
         connect(_uploader, &FileUploader::failed, this, [this](const QString& name, const QString& error) {
-            setUploadStatus(tr("Upload of %1 failed: %2").arg(name, error), 12000);
             updateUploadButton();
+            if (error == tr("Cancelled")) {
+                setUploadStatus(tr("Upload of %1 cancelled").arg(name), 4000);
+            }
+            else {
+                setUploadStatus(QString());
+                // Non-modal, so the rest of the queue goes on
+                auto* box = new QMessageBox(QMessageBox::Warning, tr("Upload failed"), tr("Upload of %1 failed.").arg(name), QMessageBox::Ok, this);
+                box->setInformativeText(error);
+                box->setAttribute(Qt::WA_DeleteOnClose);
+                box->open();
+            }
             uploadNext();
         });
     }
