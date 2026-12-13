@@ -1596,7 +1596,8 @@ void CoreNetwork::sendNextCap()
         _capRequestSent = takeQueuedCaps();
         _capRequestPending = true;
         _capRequestTimer.start();
-        putRawLine(serverEncode(QString("CAP REQ :%1").arg(_capRequestSent)));
+        // Jump the flood-protection queue: right after connecting it holds minutes of JOIN/WHO lines
+        putRawLine(serverEncode(QString("CAP REQ :%1").arg(_capRequestSent)), true);
     }
     else {
         // No pending desired capabilities, capability negotiation finished
@@ -2180,7 +2181,7 @@ void CoreNetwork::sendMonitor(char op, const QStringList& nicks)
     int length = 0;
     auto flush = [&]() {
         if (!chunk.isEmpty())
-            putRawLine(serverEncode(QStringLiteral("MONITOR %1 %2").arg(QChar::fromLatin1(op), chunk.join(','))));
+            putRawLine(serverEncode(QStringLiteral("MONITOR %1 %2").arg(QChar::fromLatin1(op), chunk.join(','))), true);
         chunk.clear();
         length = 0;
     };
@@ -2335,7 +2336,7 @@ void CoreNetwork::monitorClear()
     _monitorOnline.clear();
     _monitorAnnounce.clear();
     if (isConnected() && supports("MONITOR"))
-        putRawLine(serverEncode(QStringLiteral("MONITOR C")));
+        putRawLine(serverEncode(QStringLiteral("MONITOR C")), true);
     monitorInfo(tr("The watch list is now empty."));
 }
 
@@ -2350,7 +2351,7 @@ void CoreNetwork::monitorShowList()
     for (const QString& nick : list) {
         const QString lower = nick.toLower();
         if (!isConnected() || !supports("MONITOR") || !_monitorSeen.contains(lower))
-            unknown << nick;
+            unknown << nick;  // not connected, or the server hasn't answered yet
         else if (_monitorOnline.contains(lower))
             online << nick;
         else
@@ -2362,7 +2363,8 @@ void CoreNetwork::monitorShowList()
     if (!offline.isEmpty())
         monitorInfo(tr("  offline: %1").arg(offline.join(", ")));
     if (!unknown.isEmpty())
-        monitorInfo(tr("  status unknown: %1").arg(unknown.join(", ")));
+        monitorInfo(isConnected() ? tr("  waiting for the server: %1").arg(unknown.join(", "))
+                                  : tr("  unknown (not connected): %1").arg(unknown.join(", ")));
 }
 
 void CoreNetwork::syncMonitorList()
