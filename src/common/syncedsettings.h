@@ -25,6 +25,7 @@
 #include <QVariantMap>
 
 #include "syncableobject.h"
+#include "types.h"
 
 /**
  * Key/value settings stored in the core (user_setting table) and synced to every client.
@@ -57,6 +58,10 @@ public:
     static constexpr int MaxKeys = 20000;
     static constexpr int MaxKeyLength = 200;
     static bool isValidKey(const QString& key);
+
+    //! MONITOR watch list of a network (QStringList of nicks)
+    static QString monitorKey(NetworkId networkId) { return QStringLiteral("Monitor/%1").arg(networkId.toInt()); }
+    QStringList monitorList(NetworkId networkId) const { return value(monitorKey(networkId)).toStringList(); }
 
 public slots:
     QVariantMap initValues() const { return _values; }

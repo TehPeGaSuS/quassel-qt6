@@ -162,6 +162,15 @@ public:
     void beginCapNegotiation();
 
     /**
+     * Requests capabilities announced later with CAP NEW (e.g. a bouncer reporting what its
+     * upstream server offers, one by one), without restarting the whole negotiation.
+     */
+    void requestNewCaps(const QStringList& capabilities);
+
+    //! A CAP ACK/NAK arrived: the outstanding CAP REQ is answered
+    void capReplyReceived();
+
+    /**
      * Ends capability negotiation.
      *
      * This won't have effect if other CAP commands are in the command queue before calling this
@@ -494,17 +503,27 @@ private slots:
     void sendPerform();
 
 public:
-    // MONITOR (ISUPPORT MONITOR=<limit>): online/offline status of query partners
-    void monitorAdd(const QString& nick);
-    void monitorRemove(const QString& nick);
+    // MONITOR (ISUPPORT MONITOR=<limit>): online/offline status of nicks the user chose to watch.
+    // The watch list is stored in the synced settings (Monitor/<networkId>), so every client sees it
+    // and it's sent again after each reconnect.
+    void monitorCommand(const QString& args);  //!< /MONITOR [+|-] nick[,nick] | C | L
     void handleMonitorStatus(const QStringList& targets, bool online);
     void handleMonitorListFull(const QStringList& nicks);
 
 private:
+    QStringList monitorList() const;
+    void setMonitorList(const QStringList& nicks);
+    void monitorAdd(const QStringList& nicks);
+    void monitorRemove(const QStringList& nicks);
+    void monitorClear();
+    void monitorShowList();
+    void monitorInfo(const QString& text, bool error = false);
+    bool monitorUsable(bool report);
     void syncMonitorList();
     void sendMonitor(char op, const QStringList& nicks);
-    QSet<QString> _monitored;     // lower-case nicks sent with MONITOR +
-    QSet<QString> _monitorSeen;   // nicks the server has reported at least once
+    QSet<QString> _monitorSeen;      // lower-case nicks the server has reported since connecting
+    QSet<QString> _monitorOnline;    // lower-case nicks currently reported online
+    QSet<QString> _monitorAnnounce;  // just added: announce their first report
 
 private slots:
     void restoreUserModes();
@@ -633,6 +652,9 @@ private:
     bool _capNegotiationActive;  /// Whether or not full capability negotiation was started
     // Avoid displaying repeat "negotiation finished" messages
     bool _capInitialNegotiationEnded;  /// Whether or not initial capability negotiation finished
+    bool _capRequestPending = false;    /// A CAP REQ was sent and hasn't been answered yet
+    QString _capRequestSent;            /// What that CAP REQ asked for (for the timeout message)
+    QTimer _capRequestTimer;            /// Gives up waiting for a CAP ACK/NAK
     // Avoid sending repeat "CAP END" replies when registration is already ended
 
     /**

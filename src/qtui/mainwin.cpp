@@ -71,6 +71,8 @@
 #include "coreconnection.h"
 #include "coreconnectionstatuswidget.h"
 #include "coreinfodlg.h"
+#include "clientlogexportmanager.h"
+#include "logexportdlg.h"
 #include "debugbufferviewoverlay.h"
 #include "debuglogdlg.h"
 #include "debugmessagemodelfilter.h"
@@ -184,6 +186,7 @@ void MainWin::init()
     connect(GraphicalUi::contextMenuActionProvider(), &NetworkModelController::showChannelList, this, &MainWin::showChannelList);
     connect(Client::instance(), &Client::showChannelList, this, &MainWin::showChannelList);
     connect(GraphicalUi::contextMenuActionProvider(), &NetworkModelController::showNetworkConfig, this, &MainWin::showNetworkConfig);
+    connect(GraphicalUi::contextMenuActionProvider(), &NetworkModelController::showLogExport, this, &MainWin::startLogExport);
     connect(GraphicalUi::contextMenuActionProvider(), &NetworkModelController::showIgnoreList, this, &MainWin::showIgnoreList);
     connect(Client::instance(), &Client::showIgnoreList, this, &MainWin::showIgnoreList);
     connect(Client::instance(), &Client::dbUpgradeInProgress, this, &MainWin::showMigrationWarning);
@@ -357,6 +360,7 @@ void MainWin::setupActions()
           new Action(icon::get("disconnect-quassel"), tr("&Disconnect from Core"), coll, Client::instance(), &Client::disconnectFromCore)},
          {"ChangePassword", new Action(icon::get("dialog-password"), tr("Change &Password..."), coll, this, &MainWin::showPasswordChangeDlg)},
          {"CoreInfo", new Action(icon::get("help-about"), tr("Core &Info..."), coll, this, &MainWin::showCoreInfoDlg)},
+         {"LogExports", new Action(icon::get("document-save"), tr("&Log Exports..."), coll, this, &MainWin::showLogExportDlg)},
          {"ConfigureNetworks",
           new Action(icon::get("configure"), tr("Configure &Networks..."), coll, this, &MainWin::onConfigureNetworksTriggered)},
          {"Quit", new Action(icon::get("application-exit"), tr("&Quit"), coll, Quassel::instance(), &Quassel::quit, Qt::CTRL | Qt::Key_Q)}});
@@ -585,7 +589,8 @@ void MainWin::setupMenus()
     static const QStringList coreActions = QStringList() << "ConnectCore"
                                                          << "DisconnectCore"
                                                          << "ChangePassword"
-                                                         << "CoreInfo";
+                                                         << "CoreInfo"
+                                                         << "LogExports";
 
     QAction* coreAction;
     for (const QString& actionName : coreActions) {
@@ -1251,6 +1256,12 @@ void MainWin::setConnectedState()
     coll->action("DisconnectCore")->setEnabled(true);
     coll->action("ChangePassword")->setEnabled(true);
     coll->action("CoreInfo")->setEnabled(true);
+    coll->action("LogExports")->setEnabled(Client::logExportManager() != nullptr);
+    if (ClientLogExportManager* exports = Client::logExportManager()) {
+        connect(exports, &ClientLogExportManager::downloadFinished, this, [this](const QString&, bool ok, const QString& error) {
+            statusBar()->showMessage(ok ? tr("Log export downloaded.") : tr("Log export download failed: %1").arg(error), 10000);
+        });
+    }
 
     for (QAction* action : _fileMenu->actions()) {
         if (isRemoteCoreOnly(action))
@@ -1368,6 +1379,7 @@ void MainWin::setDisconnectedState()
     coll->action("ConnectCore")->setEnabled(true);
     coll->action("DisconnectCore")->setEnabled(false);
     coll->action("CoreInfo")->setEnabled(false);
+    coll->action("LogExports")->setEnabled(false);
     coll->action("ChangePassword")->setEnabled(false);
     //_viewMenu->setEnabled(false);
     statusBar()->showMessage(tr("Not connected to core."));
@@ -1520,6 +1532,25 @@ void MainWin::showIgnoreList(QString newRule)
 void MainWin::showCoreInfoDlg()
 {
     CoreInfoDlg{this}.exec();
+}
+
+void MainWin::showLogExportDlg()
+{
+    if (!Client::logExportManager()) {
+        QMessageBox::information(this, tr("Log Exports"), tr("This core can't build log exports (it needs a newer quassel-qt6 core)."));
+        return;
+    }
+    if (!_logExportDlg)
+        _logExportDlg = new LogExportDlg(this);
+    _logExportDlg->show();
+    _logExportDlg->raise();
+    _logExportDlg->activateWindow();
+}
+
+void MainWin::startLogExport(const QString& scope, const QVariantList& ids, const QString& title)
+{
+    if (LogExportDlg::startExport(this, scope, ids, title))
+        showLogExportDlg();
 }
 
 void MainWin::showAwayLog()

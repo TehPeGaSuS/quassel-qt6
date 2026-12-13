@@ -54,6 +54,11 @@ public:
         NetworkConnectAll = 0x05,
         NetworkDisconnectAll = 0x06,
         NetworkMarkAllAsRead = 0x07,
+        NetworkMonitorList = 0x08,
+        NetworkMonitorAdd = 0x09,
+        NetworkMonitorRemove = 0x0a,
+        NetworkMonitorClear = 0x0b,
+        NetworkLogExport = 0x0c,
 
         // Buffer actions
         BufferMask = 0xf0,
@@ -63,6 +68,7 @@ public:
         BufferRemove = 0x40,
         BufferMarkAsRead = 0x50,
         BufferMute = 0x60,
+        BufferLogExport = 0x70,
 
         // Hide actions
         HideMask = 0x0f00,
@@ -113,6 +119,7 @@ public:
         NickIgnoreToggleEnabled2 = 0x800000,
         NickIgnoreToggleEnabled3 = 0x900000,
         NickIgnoreToggleEnabled4 = 0xa00000,
+        NickMonitorToggle = 0xb00000,
 
         // Actions that are handled externally
         // These emit a signal to the action requester, rather than being handled here
@@ -182,11 +189,14 @@ signals:
      */
     void showChannelList(NetworkId, const QString&, bool);
     void showNetworkConfig(NetworkId);
+    //! Start a log export (see LogExportManager::requestStartExport for scope and ids)
+    void showLogExport(const QString& scope, const QVariantList& ids, const QString& title);
     void showIgnoreList(QString);
 
 protected:
     virtual void handleNetworkAction(ActionType, QAction*);
     virtual void handleBufferAction(ActionType, QAction*);
+    void handleMonitorAction(ActionType, NetworkId networkId);
     virtual void handleHideAction(ActionType, QAction*);
     virtual void handleNickAction(ActionType, QAction* action);
     virtual void handleGeneralAction(ActionType, QAction*);

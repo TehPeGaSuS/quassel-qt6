@@ -38,6 +38,7 @@
 #include "clientignorelistmanager.h"
 #include "icon.h"
 #include "network.h"
+#include "syncedsettings.h"
 #include "util.h"
 
 NetworkModelController::NetworkModelController(QObject* parent)
@@ -247,6 +248,24 @@ void NetworkModelController::handleNetworkAction(ActionType type, QAction*)
     if (!indexList().count())
         return;
 
+    if (type == NetworkMonitorList || type == NetworkMonitorAdd || type == NetworkMonitorRemove || type == NetworkMonitorClear) {
+        handleMonitorAction(type, indexList().at(0).data(NetworkModel::NetworkIdRole).value<NetworkId>());
+        return;
+    }
+
+    if (type == NetworkLogExport) {
+        QVariantList ids;
+        QStringList names;
+        for (const QModelIndex& index : indexList()) {
+            const NetworkId id = index.data(NetworkModel::NetworkIdRole).value<NetworkId>();
+            ids << id.toInt();
+            if (const Network* net = Client::network(id))
+                names << net->networkName();
+        }
+        emit showLogExport(QStringLiteral("network"), ids, tr("All chats on %1").arg(names.join(", ")));
+        return;
+    }
+
     if (type == NetworkMarkAllAsRead) {
         QSet<NetworkId> networks;
         for (const QModelIndex& index : indexList())
@@ -275,8 +294,80 @@ void NetworkModelController::handleNetworkAction(ActionType type, QAction*)
     }
 }
 
+void NetworkModelController::handleMonitorAction(ActionType type, NetworkId networkId)
+{
+    const Network* network = Client::network(networkId);
+    const SyncedSettings* synced = Client::syncedSettings();
+    if (!network || !synced)
+        return;
+    // The core handles /MONITOR: it stores the list and talks to the server
+    const BufferInfo statusBuffer = BufferInfo::fakeStatusBuffer(networkId);
+
+    switch (type) {
+    case NetworkMonitorList:
+        Client::userInput(statusBuffer, QStringLiteral("/MONITOR"));
+        break;
+    case NetworkMonitorAdd: {
+        bool ok = false;
+        const QString nicks = QInputDialog::getText(nullptr,
+                                                    tr("Watch Online Status"),
+                                                    tr("Nick(s) to watch on %1, separated by spaces:").arg(network->networkName()),
+                                                    QLineEdit::Normal,
+                                                    QString(),
+                                                    &ok)
+                                  .simplified();
+        if (ok && !nicks.isEmpty())
+            Client::userInput(statusBuffer, QStringLiteral("/MONITOR + %1").arg(nicks.split(' ').join(',')));
+        break;
+    }
+    case NetworkMonitorRemove: {
+        QStringList list = synced->monitorList(networkId);
+        if (list.isEmpty())
+            break;
+        list.sort(Qt::CaseInsensitive);
+        bool ok = false;
+        const QString nick = QInputDialog::getItem(nullptr,
+                                                   tr("Stop Watching"),
+                                                   tr("Stop watching this nick on %1:").arg(network->networkName()),
+                                                   list,
+                                                   0,
+                                                   false,
+                                                   &ok);
+        if (ok && !nick.isEmpty())
+            Client::userInput(statusBuffer, QStringLiteral("/MONITOR - %1").arg(nick));
+        break;
+    }
+    case NetworkMonitorClear:
+        if (QMessageBox::question(nullptr,
+                                  tr("Clear Watch List"),
+                                  tr("Stop watching all %n nick(s) on %1?", "", synced->monitorList(networkId).size()).arg(network->networkName()),
+                                  QMessageBox::Yes | QMessageBox::No,
+                                  QMessageBox::No)
+            == QMessageBox::Yes)
+            Client::userInput(statusBuffer, QStringLiteral("/MONITOR C"));
+        break;
+    default:
+        break;
+    }
+}
+
 void NetworkModelController::handleBufferAction(ActionType type, QAction*)
 {
+    if (type == BufferLogExport) {
+        QVariantList ids;
+        QStringList names;
+        for (const QModelIndex& index : indexList()) {
+            const BufferInfo info = index.data(NetworkModel::BufferInfoRole).value<BufferInfo>();
+            if (!info.isValid())
+                continue;
+            ids << info.bufferId().toInt();
+            names << (info.type() == BufferInfo::StatusBuffer ? tr("status buffer") : info.bufferName());
+        }
+        if (!ids.isEmpty())
+            emit showLogExport(QStringLiteral("buffer"), ids, names.join(", "));
+        return;
+    }
+
     if (type == BufferRemove) {
         removeBuffers(indexList());
     }
@@ -461,6 +552,11 @@ void NetworkModelController::handleNickAction(ActionType type, QAction* action)
         switch (type) {
         case NickWhois:
             Client::userInput(bufferInfo, QString("/WHOIS %1 %1").arg(nick));
+            break;
+        case NickMonitorToggle:
+            // The action's check state has already flipped: checked = start watching
+            Client::userInput(BufferInfo::fakeStatusBuffer(networkId),
+                              QStringLiteral("/MONITOR %1 %2").arg(action->isChecked() ? "+" : "-", nick));
             break;
         case NickCtcpVersion:
             Client::userInput(bufferInfo, QString("/CTCP %1 VERSION").arg(nick));

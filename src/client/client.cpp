@@ -35,6 +35,7 @@
 #include "clientaliasmanager.h"
 #include "clientauthhandler.h"
 #include "clientbacklogmanager.h"
+#include "clientlogexportmanager.h"
 #include "clientbufferviewmanager.h"
 #include "clientidentity.h"
 #include "clientignorelistmanager.h"
@@ -348,6 +349,11 @@ void Client::setSyncedToCore()
         connect(_syncedSettings, &SyncedSettings::valueChanged, this, &Client::onSyncedSettingChanged);
         p->synchronize(_syncedSettings);
     }
+    if (isCoreFeatureEnabled(Quassel::Feature::LogExport)) {
+        Q_ASSERT(!_logExportManager);
+        _logExportManager = new ClientLogExportManager(this);
+        p->synchronize(_logExportManager);
+    }
 
     // create a new BufferViewManager
     Q_ASSERT(!_bufferViewManager);
@@ -468,6 +474,11 @@ void Client::setDisconnectedFromCore()
         _bufferSyncer = nullptr;
     }
 
+    if (_logExportManager) {
+        _logExportManager->cancelDownload();
+        _logExportManager->deleteLater();
+        _logExportManager = nullptr;
+    }
     if (_syncedSettings) {
         _syncedSettings->deleteLater();
         _syncedSettings = nullptr;

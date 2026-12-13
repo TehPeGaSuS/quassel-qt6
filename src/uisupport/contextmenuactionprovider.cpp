@@ -29,9 +29,11 @@
 #include "buffermodel.h"
 #include "buffersettings.h"
 #include "client.h"
+#include "clientlogexportmanager.h"
 #include "clientignorelistmanager.h"
 #include "icon.h"
 #include "network.h"
+#include "syncedsettings.h"
 #include "util.h"
 
 ContextMenuActionProvider::ContextMenuActionProvider(QObject* parent)
@@ -46,6 +48,12 @@ ContextMenuActionProvider::ContextMenuActionProvider(QObject* parent)
     registerAction(BufferMarkAsRead, icon::get("mail-mark-read"), tr("Mark as Read"));
     registerAction(BufferMute, icon::get("audio-volume-muted"), tr("Mute"));
     registerAction(NetworkMarkAllAsRead, icon::get("mail-mark-read"), tr("Mark All Chats as Read"));
+    registerAction(NetworkLogExport, icon::get("document-save"), tr("Export Logs..."));
+    registerAction(BufferLogExport, icon::get("document-save"), tr("Export Log..."));
+    registerAction(NetworkMonitorList, tr("Show Watch List"));
+    registerAction(NetworkMonitorAdd, tr("Add Nick..."));
+    registerAction(NetworkMonitorRemove, tr("Remove Nick..."));
+    registerAction(NetworkMonitorClear, tr("Clear All..."));
     registerAction(BufferSwitchTo, tr("Go to Chat"));
 
     registerAction(HideJoinPartQuit, tr("Joins/Parts/Quits"));
@@ -64,6 +72,7 @@ ContextMenuActionProvider::ContextMenuActionProvider(QObject* parent)
     registerAction(NickQuery, tr("Start Query"));
     registerAction(NickSwitchTo, tr("Show Query"));
     registerAction(NickWhois, tr("Whois"));
+    registerAction(NickMonitorToggle, tr("Watch Online Status"), true);
 
     registerAction(NickCtcpVersion, tr("Version"));
     registerAction(NickCtcpTime, tr("Time"));
@@ -136,6 +145,23 @@ ContextMenuActionProvider::ContextMenuActionProvider(QObject* parent)
     _nickModeMenuAction = new Action(tr("Actions"), nullptr);
     _nickModeMenuAction->setMenu(nickModeMenu);
 
+    auto* nickMonitorMenu = new QMenu();
+    nickMonitorMenu->addAction(action(NickMonitorToggle));
+    nickMonitorMenu->addSeparator();
+    nickMonitorMenu->addAction(action(NetworkMonitorList));
+    _nickMonitorMenuAction = new Action(tr("Monitor"), nullptr);
+    _nickMonitorMenuAction->setMenu(nickMonitorMenu);
+
+    auto* networkMonitorMenu = new QMenu();
+    networkMonitorMenu->addAction(action(NetworkMonitorList));
+    networkMonitorMenu->addSeparator();
+    networkMonitorMenu->addAction(action(NetworkMonitorAdd));
+    networkMonitorMenu->addAction(action(NetworkMonitorRemove));
+    networkMonitorMenu->addSeparator();
+    networkMonitorMenu->addAction(action(NetworkMonitorClear));
+    _networkMonitorMenuAction = new Action(tr("Monitor"), nullptr);
+    _networkMonitorMenuAction->setMenu(networkMonitorMenu);
+
     auto* ignoreMenu = new QMenu();
     _nickIgnoreMenuAction = new Action(tr("Ignore"), nullptr);
     _nickIgnoreMenuAction->setMenu(ignoreMenu);
@@ -158,6 +184,10 @@ ContextMenuActionProvider::~ContextMenuActionProvider()
     _nickModeMenuAction->deleteLater();
     _nickIgnoreMenuAction->menu()->deleteLater();
     _nickIgnoreMenuAction->deleteLater();
+    _nickMonitorMenuAction->menu()->deleteLater();
+    _nickMonitorMenuAction->deleteLater();
+    _networkMonitorMenuAction->menu()->deleteLater();
+    _networkMonitorMenuAction->deleteLater();
     qDeleteAll(_ignoreDescriptions);
     _ignoreDescriptions.clear();
 }
@@ -288,8 +318,29 @@ void ContextMenuActionProvider::addNetworkItemActions(QMenu* menu, const QModelI
     menu->addSeparator();
     addAction(ShowChannelList, menu, index, ActiveState);
     addAction(JoinChannel, menu, index, ActiveState);
+    addMonitorMenu(menu, _networkMonitorMenuAction, networkId);
     menu->addSeparator();
     addAction(NetworkMarkAllAsRead, menu, index);
+    addAction(NetworkLogExport, menu, Client::logExportManager() != nullptr);
+}
+
+void ContextMenuActionProvider::addMonitorMenu(QMenu* menu, Action* menuAction, NetworkId networkId)
+{
+    // The watch list lives in the core's synced settings; without them (older core) there's nothing to show
+    const SyncedSettings* synced = Client::syncedSettings();
+    const Network* network = Client::network(networkId);
+    if (!synced || !network) {
+        menuAction->setVisible(false);
+        return;
+    }
+    // While disconnected the list can still be edited; it's sent on the next connect
+    const bool supported = !network->isConnected() || network->supports("MONITOR");
+    menuAction->setEnabled(supported);
+    menuAction->setToolTip(supported ? QString() : tr("This server doesn't support MONITOR"));
+    menu->setToolTipsVisible(true);
+    action(NetworkMonitorRemove)->setEnabled(!synced->monitorList(networkId).isEmpty());
+    action(NetworkMonitorClear)->setEnabled(!synced->monitorList(networkId).isEmpty());
+    addAction(menuAction, menu);
 }
 
 void ContextMenuActionProvider::addBufferItemActions(QMenu* menu, const QModelIndex& index, bool isCustomBufferView)
@@ -299,6 +350,7 @@ void ContextMenuActionProvider::addBufferItemActions(QMenu* menu, const QModelIn
 
     menu->addSeparator();
     addAction(BufferMarkAsRead, menu, index);
+    addAction(BufferLogExport, menu, Client::logExportManager() != nullptr);
     if (Action* mute = addAction(BufferMute, menu, index))
         mute->setText(index.data(NetworkModel::BufferMutedRole).toBool() ? tr("Unmute") : tr("Mute"));
     menu->addSeparator();
@@ -377,6 +429,16 @@ void ContextMenuActionProvider::addIrcUserActions(QMenu* menu, const QModelIndex
         addAction(NickSwitchTo, menu, itemType == NetworkModel::IrcUserItemType && haveQuery);
         menu->addSeparator();
         addAction(NickWhois, menu, true);
+
+        const NetworkId networkId = index.data(NetworkModel::NetworkIdRole).value<NetworkId>();
+        if (const SyncedSettings* synced = Client::syncedSettings()) {
+            const QString nick = nickName(index);
+            bool watched = false;
+            for (const QString& entry : synced->monitorList(networkId))
+                watched = watched || entry.compare(nick, Qt::CaseInsensitive) == 0;
+            action(NickMonitorToggle)->setChecked(watched);
+        }
+        addMonitorMenu(menu, _nickMonitorMenuAction, networkId);
     }
     else if (!contextItem().isEmpty() && messageFilter()) {
         // case d

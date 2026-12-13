@@ -31,12 +31,14 @@
 #include <QDebug>
 #include <QHostInfo>
 #include <QRandomGenerator>
+#include <QRegularExpression>
 #include <QTextBoundaryFinder>
 
 #include "core.h"
 #include "coreidentity.h"
 #include "corenetworkconfig.h"
 #include "coresession.h"
+#include "coresyncedsettings.h"
 #include "coreuserinputhandler.h"
 #include "ircencoder.h"
 #include "irccap.h"
@@ -131,6 +133,18 @@ CoreNetwork::CoreNetwork(const NetworkId& networkid, CoreSession* session)
 
     setPingInterval(networkConfig()->pingInterval());
     connect(&_pingTimer, &QTimer::timeout, this, &CoreNetwork::sendPing);
+    _capRequestTimer.setSingleShot(true);
+    _capRequestTimer.setInterval(30 * 1000);
+    connect(&_capRequestTimer, &QTimer::timeout, this, [this]() {
+        if (!_capRequestPending)
+            return;
+        _capRequestPending = false;
+        showMessage(NetworkInternalMessage(Message::Error,
+                                           BufferInfo::StatusBuffer,
+                                           "",
+                                           tr("No reply to the capability request (%1), carrying on").arg(_capRequestSent)));
+        sendNextCap();
+    });
 
     setAutoWhoDelay(networkConfig()->autoWhoDelay());
     setAutoWhoInterval(networkConfig()->autoWhoInterval());
@@ -331,6 +345,9 @@ void CoreNetwork::connectToIrc(bool reconnecting)
     clearCaps();
     _capNegotiationActive = false;
     _capInitialNegotiationEnded = false;
+    _capRequestPending = false;
+    _capRequestSent.clear();
+    _capRequestTimer.stop();
     _historyBatches.clear();
     _saslMechanism.clear();
     _saslScramFailed = false;
@@ -1543,11 +1560,43 @@ void CoreNetwork::beginCapNegotiation()
     sendNextCap();
 }
 
+void CoreNetwork::capReplyReceived()
+{
+    _capRequestPending = false;
+    _capRequestTimer.stop();
+}
+
+void CoreNetwork::requestNewCaps(const QStringList& capabilities)
+{
+    // Only the ones we actually queued (known, not skipped, not already enabled)
+    QStringList requested;
+    for (const QString& cap : capabilities) {
+        const QString lower = cap.toLower();
+        if ((_capsQueuedIndividual.contains(lower) || _capsQueuedBundled.contains(lower)) && !capEnabled(lower))
+            requested << lower;
+    }
+    if (requested.isEmpty())
+        return;
+    showMessage(NetworkInternalMessage(Message::Server,
+                                       BufferInfo::StatusBuffer,
+                                       "",
+                                       tr("Requesting newly offered capabilities: %1").arg(requested.join(", "))));
+    _capNegotiationActive = true;  // print one summary once the queue is empty
+    sendNextCap();
+}
+
 void CoreNetwork::sendNextCap()
 {
+    if (_capRequestPending) {
+        // One CAP REQ at a time: the reply to the outstanding one continues from here
+        return;
+    }
     if (capsPendingNegotiation()) {
         // Request the next set of capabilities and remove them from the list
-        putRawLine(serverEncode(QString("CAP REQ :%1").arg(takeQueuedCaps())));
+        _capRequestSent = takeQueuedCaps();
+        _capRequestPending = true;
+        _capRequestTimer.start();
+        putRawLine(serverEncode(QString("CAP REQ :%1").arg(_capRequestSent)));
     }
     else {
         // No pending desired capabilities, capability negotiation finished
@@ -2144,49 +2193,197 @@ void CoreNetwork::sendMonitor(char op, const QStringList& nicks)
     flush();
 }
 
+QStringList CoreNetwork::monitorList() const
+{
+    return coreSession()->syncedSettings()->monitorList(networkId());
+}
+
+void CoreNetwork::setMonitorList(const QStringList& nicks)
+{
+    const QString key = SyncedSettings::monitorKey(networkId());
+    coreSession()->syncedSettings()->requestSetValue(key, nicks.isEmpty() ? QVariantList{} : QVariantList{QVariant(nicks)});
+}
+
+void CoreNetwork::monitorInfo(const QString& text, bool error)
+{
+    showMessage(NetworkInternalMessage(error ? Message::Error : Message::Server, BufferInfo::StatusBuffer, "", text));
+}
+
+bool CoreNetwork::monitorUsable(bool report)
+{
+    // While disconnected the list can still be edited; it's sent on the next connect
+    if (isConnected() && !supports("MONITOR")) {
+        if (report)
+            monitorInfo(tr("This server doesn't support MONITOR."), true);
+        return false;
+    }
+    return true;
+}
+
+void CoreNetwork::monitorCommand(const QString& rawArgs)
+{
+    QString args = rawArgs.trimmed();
+    if (args.isEmpty() || args.compare("L", Qt::CaseInsensitive) == 0 || args.compare("S", Qt::CaseInsensitive) == 0
+        || args.compare("list", Qt::CaseInsensitive) == 0) {
+        monitorShowList();
+        return;
+    }
+    if (args.compare("C", Qt::CaseInsensitive) == 0 || args.compare("clear", Qt::CaseInsensitive) == 0) {
+        monitorClear();
+        return;
+    }
+    const QChar op = args.at(0);
+    if (op != '+' && op != '-') {
+        monitorInfo(tr("Usage: /monitor [+nick[,nick]] [-nick[,nick]] [clear] — without arguments it shows the watch list."), true);
+        return;
+    }
+    QStringList nicks;
+    for (const QString& part : args.mid(1).split(QRegularExpression("[\\s,]+"), Qt::SkipEmptyParts))
+        nicks << part;
+    if (nicks.isEmpty()) {
+        monitorInfo(tr("No nick given."), true);
+        return;
+    }
+    if (op == '+')
+        monitorAdd(nicks);
+    else
+        monitorRemove(nicks);
+}
+
+void CoreNetwork::monitorAdd(const QStringList& nicks)
+{
+    if (!monitorUsable(true))
+        return;
+    QStringList list = monitorList();
+    QSet<QString> present;
+    for (const QString& nick : list)
+        present.insert(nick.toLower());
+    const int limit = isConnected() ? support("MONITOR").toInt() : 0;  // empty or 0: no limit
+
+    QStringList added, already, invalid, overLimit;
+    for (const QString& nick : nicks) {
+        if (nick.isEmpty() || isChannelName(nick) || nick.contains(QRegularExpression("[!@*?:\\s]"))) {
+            invalid << nick;
+            continue;
+        }
+        if (present.contains(nick.toLower())) {
+            already << nick;
+            continue;
+        }
+        if (limit > 0 && list.size() >= limit) {
+            overLimit << nick;
+            continue;
+        }
+        list << nick;
+        present.insert(nick.toLower());
+        added << nick;
+    }
+    if (!added.isEmpty()) {
+        setMonitorList(list);
+        if (isConnected()) {
+            for (const QString& nick : added)
+                _monitorAnnounce.insert(nick.toLower());
+            sendMonitor('+', added);
+        }
+        monitorInfo(tr("Now watching: %1").arg(added.join(", ")));
+    }
+    if (!already.isEmpty())
+        monitorInfo(tr("Already watching: %1").arg(already.join(", ")));
+    if (!invalid.isEmpty())
+        monitorInfo(tr("Not a valid nick: %1").arg(invalid.join(", ")), true);
+    if (!overLimit.isEmpty())
+        monitorInfo(tr("The watch list is full (this server allows %1), not added: %2").arg(limit).arg(overLimit.join(", ")), true);
+}
+
+void CoreNetwork::monitorRemove(const QStringList& nicks)
+{
+    QStringList list = monitorList();
+    QStringList removed, missing;
+    for (const QString& nick : nicks) {
+        int found = -1;
+        for (int i = 0; i < list.size(); ++i) {
+            if (list.at(i).compare(nick, Qt::CaseInsensitive) == 0) {
+                found = i;
+                break;
+            }
+        }
+        if (found < 0) {
+            missing << nick;
+            continue;
+        }
+        removed << list.takeAt(found);
+    }
+    if (!removed.isEmpty()) {
+        setMonitorList(list);
+        for (const QString& nick : removed) {
+            _monitorSeen.remove(nick.toLower());
+            _monitorOnline.remove(nick.toLower());
+            _monitorAnnounce.remove(nick.toLower());
+        }
+        if (isConnected() && supports("MONITOR"))
+            sendMonitor('-', removed);
+        monitorInfo(tr("Stopped watching: %1").arg(removed.join(", ")));
+    }
+    if (!missing.isEmpty())
+        monitorInfo(tr("Not being watched: %1").arg(missing.join(", ")));
+}
+
+void CoreNetwork::monitorClear()
+{
+    setMonitorList({});
+    _monitorSeen.clear();
+    _monitorOnline.clear();
+    _monitorAnnounce.clear();
+    if (isConnected() && supports("MONITOR"))
+        putRawLine(serverEncode(QStringLiteral("MONITOR C")));
+    monitorInfo(tr("The watch list is now empty."));
+}
+
+void CoreNetwork::monitorShowList()
+{
+    const QStringList list = monitorList();
+    if (list.isEmpty()) {
+        monitorInfo(tr("Not watching anyone. Add a nick with /monitor +nick, or from the Monitor menu."));
+        return;
+    }
+    QStringList online, offline, unknown;
+    for (const QString& nick : list) {
+        const QString lower = nick.toLower();
+        if (!isConnected() || !supports("MONITOR") || !_monitorSeen.contains(lower))
+            unknown << nick;
+        else if (_monitorOnline.contains(lower))
+            online << nick;
+        else
+            offline << nick;
+    }
+    monitorInfo(tr("Watching %n nick(s):", "", list.size()));
+    if (!online.isEmpty())
+        monitorInfo(tr("  online: %1").arg(online.join(", ")));
+    if (!offline.isEmpty())
+        monitorInfo(tr("  offline: %1").arg(offline.join(", ")));
+    if (!unknown.isEmpty())
+        monitorInfo(tr("  status unknown: %1").arg(unknown.join(", ")));
+}
+
 void CoreNetwork::syncMonitorList()
 {
-    _monitored.clear();
     _monitorSeen.clear();
+    _monitorOnline.clear();
+    _monitorAnnounce.clear();
     if (!supports("MONITOR"))
         return;
+    QStringList list = monitorList();
+    if (list.isEmpty())
+        return;
     const int limit = support("MONITOR").toInt();  // empty or 0: no limit
-    QStringList nicks;
-    for (const BufferInfo& info : Core::requestBuffers(userId())) {
-        if (info.networkId() != networkId() || info.type() != BufferInfo::QueryBuffer)
-            continue;
-        const QString nick = info.bufferName();
-        if (nick.isEmpty() || isChannelName(nick) || _monitored.contains(nick.toLower()))
-            continue;
-        if (limit > 0 && _monitored.size() >= limit)
-            break;
-        _monitored.insert(nick.toLower());
-        nicks << nick;
+    if (limit > 0 && list.size() > limit) {
+        monitorInfo(tr("The watch list has %1 nicks but this server allows %2; only the first %2 are watched.")
+                        .arg(list.size())
+                        .arg(limit),
+                    true);
+        list = list.mid(0, limit);
     }
-    putRawLine(serverEncode(QStringLiteral("MONITOR C")));
-    sendMonitor('+', nicks);
-}
-
-void CoreNetwork::monitorAdd(const QString& nick)
-{
-    if (!isConnected() || !supports("MONITOR") || nick.isEmpty() || isChannelName(nick) || isMyNick(nick))
-        return;
-    if (_monitored.contains(nick.toLower()))
-        return;
-    const int limit = support("MONITOR").toInt();
-    if (limit > 0 && _monitored.size() >= limit)
-        return;
-    _monitored.insert(nick.toLower());
-    sendMonitor('+', {nick});
-}
-
-void CoreNetwork::monitorRemove(const QString& nick)
-{
-    if (!_monitored.remove(nick.toLower()))
-        return;
-    _monitorSeen.remove(nick.toLower());
-    if (isConnected())
-        sendMonitor('-', {nick});
+    sendMonitor('+', list);
 }
 
 void CoreNetwork::handleMonitorStatus(const QStringList& targets, bool online)
@@ -2195,31 +2392,42 @@ void CoreNetwork::handleMonitorStatus(const QStringList& targets, bool online)
         const QString nick = nickFromMask(target);
         if (nick.isEmpty() || isMyNick(nick))
             continue;
-        const bool firstReport = !_monitorSeen.contains(nick.toLower());
-        _monitorSeen.insert(nick.toLower());
+        const QString lower = nick.toLower();
+        const bool firstReport = !_monitorSeen.contains(lower);
+        const bool wasOnline = _monitorOnline.contains(lower);
+        const bool announce = _monitorAnnounce.remove(lower);
+        _monitorSeen.insert(lower);
+        if (online)
+            _monitorOnline.insert(lower);
+        else
+            _monitorOnline.remove(lower);
 
+        // Keep the user known while online, so an open query shows them as online
         IrcUser* user = ircUser(nick);
-        bool changed = false;
-        if (online) {
-            if (!user) {
-                newIrcUser(target);  // nick!user@host: the query shows them as online
-                changed = true;
-            }
-        }
-        else if (user && user->channels().isEmpty()) {
+        if (online && !user)
+            newIrcUser(target);
+        else if (!online && user && user->channels().isEmpty())
             user->quit();
-            changed = true;
-        }
-        // The first report after connecting only sets the state; later ones are news
-        if (!firstReport && changed) {
-            showMessage(NetworkInternalMessage(Message::Server, BufferInfo::QueryBuffer, nick,
-                                               online ? tr("%1 is now online").arg(nick) : tr("%1 is now offline").arg(nick)));
-        }
+
+        // The first report after connecting only sets the state; changes (and just-added nicks) are news
+        QString text;
+        if (announce)
+            text = online ? tr("%1 is online").arg(nick) : tr("%1 is offline").arg(nick);
+        else if (!firstReport && wasOnline != online)
+            text = online ? tr("%1 is now online").arg(nick) : tr("%1 is now offline").arg(nick);
+        if (text.isEmpty())
+            continue;
+        // In the query if there is one, otherwise in the status buffer
+        const bool haveQuery = Core::bufferInfo(userId(), networkId(), BufferInfo::QueryBuffer, nick, false).isValid();
+        showMessage(NetworkInternalMessage(Message::Server,
+                                           haveQuery ? BufferInfo::QueryBuffer : BufferInfo::StatusBuffer,
+                                           haveQuery ? nick : QString(),
+                                           text));
     }
 }
 
 void CoreNetwork::handleMonitorListFull(const QStringList& nicks)
 {
     for (const QString& nick : nicks)
-        _monitored.remove(nick.toLower());
+        _monitorAnnounce.remove(nick.toLower());
 }

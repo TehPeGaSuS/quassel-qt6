@@ -28,6 +28,7 @@
 #include <algorithm>
 
 #include "core.h"
+#include "logexport.h"
 #include "quassel.h"
 #include "storage.h"
 #include "util.h"
@@ -39,65 +40,8 @@ QTextStream& out()
     return s;
 }
 
-QString fileSafe(QString name)
-{
-    static const QString bad = QStringLiteral("/\\:*?\"<>|");
-    for (QChar& c : name) {
-        if (bad.contains(c) || c.unicode() < 0x20)
-            c = '_';
-    }
-    if (name.isEmpty() || name == "." || name == "..")
-        name = "_";
-    return name;
-}
-
-QString formatLine(const Message& msg)
-{
-    const QString time = msg.timestamp().toLocalTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"));
-    const QString nick = nickFromMask(msg.sender());
-    const QString who = msg.senderPrefixes() + nick;
-    const QString text = stripFormatCodes(msg.contents());
-    QString line;
-    switch (msg.type()) {
-    case Message::Plain:
-        line = QStringLiteral("<%1> %2").arg(who, text);
-        break;
-    case Message::Action:
-        line = QStringLiteral("* %1 %2").arg(who, text);
-        break;
-    case Message::Notice:
-        line = QStringLiteral("-%1- %2").arg(who, text);
-        break;
-    case Message::Join:
-    case Message::NetsplitJoin:
-        line = QStringLiteral("--> %1 (%2) joined").arg(nick, msg.sender());
-        break;
-    case Message::Part:
-        line = QStringLiteral("<-- %1 left (%2)").arg(nick, text);
-        break;
-    case Message::Quit:
-    case Message::NetsplitQuit:
-        line = QStringLiteral("<-- %1 quit (%2)").arg(nick, text);
-        break;
-    case Message::Kick:
-        line = QStringLiteral("<-- %1 kicked %2").arg(nick, text);
-        break;
-    case Message::Nick:
-        line = QStringLiteral("-- %1 is now known as %2").arg(nick, text);
-        break;
-    case Message::Mode:
-        line = QStringLiteral("-- Mode %1 by %2").arg(text, nick);
-        break;
-    case Message::Topic:
-        line = QStringLiteral("-- %1").arg(text);
-        break;
-    case Message::DayChange:
-        return {};
-    default:
-        line = QStringLiteral("-- %1").arg(text);
-    }
-    return QStringLiteral("[%1] %2").arg(time, line);
-}
+using LogExport::fileSafe;
+using LogExport::formatLine;
 }  // namespace
 
 int Core::runAdminCommand()

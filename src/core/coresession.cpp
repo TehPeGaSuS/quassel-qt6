@@ -28,6 +28,7 @@
 #include "corebacklogmanager.h"
 #include "corebuffersyncer.h"
 #include "coresyncedsettings.h"
+#include "corelogexportmanager.h"
 #include "corebufferviewmanager.h"
 #include "coredccconfig.h"
 #include "coreeventmanager.h"
@@ -69,6 +70,7 @@ CoreSession::CoreSession(UserId uid, bool restoreState, bool strictIdentEnabled,
     , _aliasManager(this)
     , _bufferSyncer(new CoreBufferSyncer(this))
     , _syncedSettings(new CoreSyncedSettings(this))
+    , _logExportManager(new CoreLogExportManager(this))
     , _backlogManager(new CoreBacklogManager(this))
     , _bufferViewManager(new CoreBufferViewManager(_signalProxy, this))
     , _dccConfig(new CoreDccConfig(this))
@@ -138,6 +140,7 @@ CoreSession::CoreSession(UserId uid, bool restoreState, bool strictIdentEnabled,
 
     p->synchronize(_bufferSyncer);
     p->synchronize(_syncedSettings);
+    p->synchronize(_logExportManager);
     p->synchronize(&aliasManager());
     p->synchronize(_backlogManager);
     p->synchronize(dccConfig());
@@ -398,7 +401,6 @@ void CoreSession::processMessages()
             Q_ASSERT(!createBuffer);
             bufferInfo = Core::bufferInfo(user(), rawMsg.networkId, BufferInfo::StatusBuffer, "");
         }
-        monitorQuery(bufferInfo);
         Message msg(rawMsg.timestamp,
                     bufferInfo,
                     rawMsg.type,
@@ -430,7 +432,6 @@ void CoreSession::processMessages()
                     continue;
                 }
                 bufferInfoCache[rawMsg.networkId][rawMsg.target] = bufferInfo;
-                monitorQuery(bufferInfo);
             }
             Message msg(rawMsg.timestamp,
                         bufferInfo,
@@ -455,7 +456,6 @@ void CoreSession::processMessages()
                 bufferInfo = Core::bufferInfo(user(), rawMsg.networkId, BufferInfo::StatusBuffer, "");
                 // add the StatusBuffer to the Cache in case there are more Messages for the original target
                 bufferInfoCache[rawMsg.networkId][rawMsg.target] = bufferInfo;
-                monitorQuery(bufferInfo);
             }
             Message msg(rawMsg.timestamp,
                         bufferInfo,
@@ -674,6 +674,7 @@ void CoreSession::destroyNetwork(NetworkId id)
 {
     Network* net = _networks.take(id);
     if (net && Core::removeNetwork(user(), id)) {
+        _syncedSettings->requestSetValue(SyncedSettings::monitorKey(id), {});  // forget its MONITOR list
         // make sure that all unprocessed RawMessages from this network are removed
         QList<RawMessage>::iterator messageIter = _messageQueue.begin();
         while (messageIter != _messageQueue.end()) {
@@ -698,19 +699,7 @@ void CoreSession::renameBuffer(const NetworkId& networkId, const QString& newNam
     BufferInfo bufferInfo = Core::bufferInfo(user(), networkId, BufferInfo::QueryBuffer, oldName, false);
     if (bufferInfo.isValid()) {
         _bufferSyncer->renameBuffer(bufferInfo.bufferId(), newName);
-        if (CoreNetwork* net = network(networkId)) {
-            net->monitorRemove(oldName);
-            net->monitorAdd(newName);
-        }
     }
-}
-
-void CoreSession::monitorQuery(const BufferInfo& bufferInfo)
-{
-    if (bufferInfo.type() != BufferInfo::QueryBuffer)
-        return;
-    if (CoreNetwork* net = network(bufferInfo.networkId()))
-        net->monitorAdd(bufferInfo.bufferName());
 }
 
 void CoreSession::clientsConnected()

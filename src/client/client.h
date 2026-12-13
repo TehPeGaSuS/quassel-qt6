@@ -50,6 +50,7 @@ class NetworkModel;
 class BufferModel;
 class BufferSyncer;
 class SyncedSettings;
+class ClientLogExportManager;
 class BufferViewOverlay;
 class ClientAliasManager;
 class ClientBacklogManager;
@@ -137,6 +138,8 @@ public:
     static inline BufferSyncer* bufferSyncer() { return instance()->_bufferSyncer; }
     //! Settings stored in the core; nullptr if the core doesn't support them (or not synced yet)
     static SyncedSettings* syncedSettings();
+    //! Null unless the core supports log exports
+    static ClientLogExportManager* logExportManager() { return instance()->_logExportManager; }
 
     static inline CoreAccountModel* coreAccountModel() { return instance()->_coreAccountModel; }
     static inline CoreConnection* coreConnection() { return instance()->_coreConnection; }
@@ -319,6 +322,7 @@ private:
     BufferModel* _bufferModel{nullptr};
     BufferSyncer* _bufferSyncer{nullptr};
     SyncedSettings* _syncedSettings{nullptr};
+    ClientLogExportManager* _logExportManager{nullptr};
     ClientAliasManager* _aliasManager{nullptr};
     ClientBacklogManager* _backlogManager{nullptr};
     ClientBufferViewManager* _bufferViewManager{nullptr};

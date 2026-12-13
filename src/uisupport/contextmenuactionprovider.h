@@ -104,6 +104,7 @@ private:
     void addHideEventsMenu(QMenu*, MessageFilter* msgFilter);
     void addHideEventsMenu(QMenu*, int filter = -1);
     void addIgnoreMenu(QMenu* menu, const QString& hostmask, const QMap<QString, bool>& ignoreMap);
+    void addMonitorMenu(QMenu* menu, Action* menuAction, NetworkId networkId);
 
     void addNetworkItemActions(QMenu*, const QModelIndex&);
     void addBufferItemActions(QMenu*, const QModelIndex&, bool isCustomBufferView = false);
@@ -113,5 +114,7 @@ private:
     Action* _nickCtcpMenuAction;
     Action* _nickModeMenuAction;
     Action* _nickIgnoreMenuAction;
+    Action* _nickMonitorMenuAction;
+    Action* _networkMonitorMenuAction;
     QList<QAction*> _ignoreDescriptions;
 };

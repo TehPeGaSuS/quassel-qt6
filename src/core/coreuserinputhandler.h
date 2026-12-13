@@ -65,6 +65,7 @@ public slots:
     void handleList(const BufferInfo& bufferInfo, const QString& text);
     void handleMe(const BufferInfo& bufferInfo, const QString& text);
     void handleMode(const BufferInfo& bufferInfo, const QString& text);
+    void handleMonitor(const BufferInfo& bufferInfo, const QString& text);
     void handleMsg(const BufferInfo& bufferInfo, const QString& text);
     void handleNick(const BufferInfo& bufferInfo, const QString& text);
     void handleNotice(const BufferInfo& bufferInfo, const QString& text);

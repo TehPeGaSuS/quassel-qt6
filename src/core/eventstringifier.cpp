@@ -240,8 +240,11 @@ void EventStringifier::processIrcEventNumeric(IrcEventNumeric* e)
     // MONITOR replies: shown in the query as "nick is now online/offline" (see CoreNetwork)
     case 730:  // RPL_MONONLINE
     case 731:  // RPL_MONOFFLINE
-    case 732:  // RPL_MONLIST
     case 733:  // RPL_ENDOFMONLIST
+        break;
+    case 732:  // RPL_MONLIST (only for a raw /quote MONITOR L; /monitor shows the stored list)
+        if (!e->params().isEmpty())
+            displayMsg(e, Message::Server, tr("Server's MONITOR list: %1").arg(e->params().last()));
         break;
     case 734:  // ERR_MONLISTFULL  :server 734 <nick> <limit> <targets> :Monitor list is full.
         if (e->params().count() >= 2)

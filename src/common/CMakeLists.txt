@@ -9,6 +9,7 @@ target_sources(${TARGET} PRIVATE
     bufferinfo.cpp
     buffersyncer.cpp
     syncedsettings.cpp
+    logexportmanager.cpp
     bufferviewconfig.cpp
     bufferviewmanager.cpp
     compressor.cpp

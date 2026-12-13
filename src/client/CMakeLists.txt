@@ -11,6 +11,7 @@ target_sources(${TARGET} PRIVATE
     clientaliasmanager.cpp
     clientauthhandler.cpp
     clientbacklogmanager.cpp
+    clientlogexportmanager.cpp
     clientbufferviewconfig.cpp
     clientbufferviewmanager.cpp
     clientidentity.cpp

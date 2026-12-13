@@ -29,6 +29,7 @@ target_sources(${TARGET} PRIVATE
     inputwidget.cpp
     ircconnectionwizard.cpp
     legacysystemtray.cpp
+    logexportdlg.cpp
     mainpage.cpp
     mainwin.cpp
     markerlineitem.cpp

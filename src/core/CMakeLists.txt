@@ -12,6 +12,8 @@ target_sources(${TARGET} PRIVATE
     corebasichandler.cpp
     corebuffersyncer.cpp
     coresyncedsettings.cpp
+    corelogexportmanager.cpp
+    logexport.cpp
     coreadmin.cpp
     corebufferviewconfig.cpp
     corebufferviewmanager.cpp

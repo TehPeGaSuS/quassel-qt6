@@ -179,6 +179,7 @@ void CoreSessionEventProcessor::processIrcEventCap(IrcEvent* e)
         // Server: CAP * LS :userhost-in-names sasl=EXTERNAL,DH-AES,DH-BLOWFISH,ECDSA-NIST256P-CHALLENGE,PLAIN
         bool capListFinished;
         QStringList availableCaps;
+        const bool isNew = (capCommand == "NEW");
         if (e->params().count() == 4) {
             // Middle of multi-line reply, ignore the asterisk
             capListFinished = false;
@@ -223,10 +224,20 @@ void CoreSessionEventProcessor::processIrcEventCap(IrcEvent* e)
             // IRCv3 STS: a plaintext connection is dropped and redone with TLS
             if (coreNet->handleStsCapability())
                 return;
-            coreNet->beginCapNegotiation();
+            if (isNew) {
+                // Just the new ones; don't restart the negotiation (bouncers announce caps one by one)
+                QStringList names;
+                for (const QString& cap : availableCaps)
+                    names << cap.section('=', 0, 0).trimmed();
+                coreNet->requestNewCaps(names);
+            }
+            else {
+                coreNet->beginCapNegotiation();
+            }
         }
     }
     else if (capCommand == "ACK") {
+        coreNet->capReplyReceived();
         // CAP ACK requires at least 3 parameters (no empty response allowed)
         if (!checkParamCount(e, 3)) {
             // If an invalid reply is sent, try to continue rather than getting stuck.
@@ -265,6 +276,8 @@ void CoreSessionEventProcessor::processIrcEventCap(IrcEvent* e)
         }
     }
     else if (capCommand == "NAK" || capCommand == "DEL") {
+        if (capCommand == "NAK")
+            coreNet->capReplyReceived();
         // CAP NAK/DEL require at least 3 parameters (no empty response allowed)
         if (!checkParamCount(e, 3)) {
             if (capCommand == "NAK") {

@@ -42,6 +42,7 @@
 class CoreBacklogManager;
 class CoreBufferSyncer;
 class CoreSyncedSettings;
+class CoreLogExportManager;
 class CoreBufferViewManager;
 class CoreDccConfig;
 class CoreIdentity;
@@ -101,6 +102,7 @@ public:
     inline CoreIrcListHelper* ircListHelper() const { return _ircListHelper; }
 
     inline CoreIgnoreListManager* ignoreListManager() { return &_ignoreListManager; }
+    inline CoreSyncedSettings* syncedSettings() const { return _syncedSettings; }
     inline HighlightRuleManager* highlightRuleManager() { return &_highlightRuleManager; }
     inline CoreTransferManager* transferManager() const { return _transferManager; }
     inline CoreDccConfig* dccConfig() const { return _dccConfig; }
@@ -219,7 +221,6 @@ private slots:
 
 private:
     //! MONITOR the other side of a query buffer (online/offline status)
-    void monitorQuery(const BufferInfo& bufferInfo);
     void processMessages();
 
     void loadSettings();
@@ -243,6 +244,7 @@ private:
 
     CoreBufferSyncer* _bufferSyncer;
     CoreSyncedSettings* _syncedSettings;
+    CoreLogExportManager* _logExportManager;
     CoreBacklogManager* _backlogManager;
     CoreBufferViewManager* _bufferViewManager;
     CoreDccConfig* _dccConfig;

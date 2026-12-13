@@ -146,6 +146,7 @@ public:
         SkipIrcCaps,          ///< Control what IRCv3 capabilities are skipped during negotiation
         BufferMute,           ///< Muted buffers, stored in the core and synced to all clients
         SyncedSettings,       ///< Per-user settings (e.g. per-chat message filters) stored in the core
+        LogExport,            ///< Log exports built by the core in the background, downloaded by clients
     };
     Q_ENUM(Feature)
 

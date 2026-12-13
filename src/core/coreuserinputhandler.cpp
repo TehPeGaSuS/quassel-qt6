@@ -833,6 +833,12 @@ void CoreUserInputHandler::handleSetkey(const BufferInfo& bufferInfo, const QStr
 #endif
 }
 
+void CoreUserInputHandler::handleMonitor(const BufferInfo& bufferInfo, const QString& msg)
+{
+    Q_UNUSED(bufferInfo)
+    network()->monitorCommand(msg);
+}
+
 void CoreUserInputHandler::handleSetname(const BufferInfo& bufferInfo, const QString& msg)
 {
     Q_UNUSED(bufferInfo)

@@ -20,6 +20,7 @@
 
 #pragma once
 
+#include <QPointer>
 #include <QUuid>
 
 #ifdef HAVE_KF6
@@ -43,6 +44,7 @@ class CoreConnectionStatusWidget;
 class BufferViewDock;
 class BufferWidget;
 class InputWidget;
+class LogExportDlg;
 class MsgProcessorStatusWidget;
 class NickListWidget;
 class SystemTray;
@@ -133,6 +135,8 @@ private slots:
     void showCoreConnectionDlg();
     void showCoreConfigWizard(const QVariantList&, const QVariantList&);
     void showCoreInfoDlg();
+    void showLogExportDlg();
+    void startLogExport(const QString& scope, const QVariantList& ids, const QString& title);
     void showAwayLog();
     void showSettingsDlg();
     void showNotificationsDlg();
@@ -244,6 +248,7 @@ private:
     MsgProcessorStatusWidget* _msgProcessorStatusWidget;
     CoreConnectionStatusWidget* _coreConnectionStatusWidget;
     SystemTray* _systemTray;
+    QPointer<LogExportDlg> _logExportDlg;
 
     TitleSetter _titleSetter;
 
