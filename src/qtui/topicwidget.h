@@ -58,6 +58,10 @@ private slots:
 
 private:
     QString sanitizeTopic(const QString& topic);
+    void updateFilterButton();
+
+    class QToolButton* _filterButton{nullptr};
+    BufferId _bufferId;
 
     Ui::TopicWidget ui;
 

@@ -26,6 +26,7 @@
 
 #include <QList>
 #include <QPointer>
+#include <QSet>
 
 #include "bufferinfo.h"
 #include "coreaccount.h"
@@ -148,6 +149,10 @@ public:
     static inline CoreAccount currentCoreAccount() { return coreConnection()->currentAccount(); }
     static bool isCoreFeatureEnabled(Quassel::Feature feature);
 
+    /// Hidden message types temporarily shown in this buffer (like WeeChat's Alt+-); not saved
+    static bool showsFiltered(BufferId id);
+    static void toggleShowFiltered(BufferId id);
+
     static bool isConnected();
     static bool internalCore();
 
@@ -193,6 +198,7 @@ public:
     }
 
 signals:
+    void showFilteredChanged(BufferId id);
     void requestNetworkStates();
 
     void showConfigWizard(const QVariantMap& coredata);
@@ -304,6 +310,7 @@ private slots:
     void sendBufferedUserInput();
 
 private:
+    QSet<BufferId> _showFiltered;
     void requestInitialBacklog();
 
     /**

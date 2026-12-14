@@ -721,3 +721,18 @@ void Client::onSyncedSettingChanged(const QString& key, const QVariant& value)
 {
     BufferSettings::applySyncedValue(key, value);
 }
+
+bool Client::showsFiltered(BufferId id)
+{
+    return instance()->_showFiltered.contains(id);
+}
+
+void Client::toggleShowFiltered(BufferId id)
+{
+    if (!id.isValid())
+        return;
+    auto& shown = instance()->_showFiltered;
+    if (!shown.remove(id))
+        shown.insert(id);
+    emit instance()->showFilteredChanged(id);
+}

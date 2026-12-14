@@ -47,9 +47,22 @@ MessageFilter::MessageFilter(MessageModel* source, const QList<BufferId>& buffer
     setSourceModel(source);
 }
 
+bool MessageFilter::showsFiltered() const
+{
+    for (BufferId id : _validBuffers)
+        if (Client::showsFiltered(id))
+            return true;
+    return false;
+}
+
 void MessageFilter::init()
 {
     setDynamicSortFilter(true);
+
+    connect(Client::instance(), &Client::showFilteredChanged, this, [this](BufferId id) {
+        if (_validBuffers.contains(id))
+            invalidateFilter();
+    });
 
     _userNoticesTarget = _serverNoticesTarget = _errorMsgsTarget = -1;
 
@@ -131,8 +144,8 @@ bool MessageFilter::filterAcceptsRow(int sourceRow, const QModelIndex& sourcePar
     QModelIndex sourceIdx = sourceModel()->index(sourceRow, 2);
     Message::Type messageType = (Message::Type)sourceIdx.data(MessageModel::TypeRole).toInt();
 
-    // apply message type filter
-    if (_messageTypeFilter & messageType)
+    // apply message type filter, unless the hidden types are shown for now
+    if ((_messageTypeFilter & messageType) && !showsFiltered())
         return false;
 
     if (_validBuffers.isEmpty())

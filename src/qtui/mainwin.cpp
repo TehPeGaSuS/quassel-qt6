@@ -371,6 +371,9 @@ void MainWin::setupActions()
     coll->addAction("ConfigureBufferViews", new Action(tr("&Configure Chat Lists..."), coll, this, &MainWin::onConfigureViewsTriggered));
 
     coll->addAction("ToggleSearchBar", new Action(icon::get("edit-find"), tr("Show &Search Bar"), coll, QKeySequence::Find))->setCheckable(true);
+    coll->addAction("ToggleShowFiltered", new Action(tr("Show &Filtered Messages in This Chat"), coll, this, []() {
+                        Client::toggleShowFiltered(Client::bufferModel()->currentBuffer());
+                    }, QKeySequence(Qt::ALT | Qt::Key_Minus)));
     coll->addAction("SearchHistory",
                     new Action(icon::get("edit-find"), tr("Search &History..."), coll, this, &MainWin::showHistorySearch,
                                QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F)));
@@ -620,6 +623,7 @@ void MainWin::setupMenus()
     _viewMenu->addAction(coll->action("ToggleMenuBar"));
     _viewMenu->addAction(coll->action("ToggleStatusBar"));
     _viewMenu->addAction(coll->action("ToggleSearchBar"));
+    _viewMenu->addAction(coll->action("ToggleShowFiltered"));
     _viewMenu->addAction(coll->action("SearchHistory"));
     _viewMenu->addSeparator();
     _viewMenu->addAction(coll->action("MarkAllChatsRead"));

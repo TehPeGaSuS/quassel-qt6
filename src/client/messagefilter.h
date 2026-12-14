@@ -47,6 +47,7 @@ public:
     bool isSingleBufferFilter() const { return _validBuffers.count() == 1; }
     BufferId singleBufferId() const { return *(_validBuffers.constBegin()); }
     bool containsBuffer(const BufferId& id) const { return _validBuffers.contains(id); }
+    bool showsFiltered() const;
     QSet<BufferId> containedBuffers() const { return _validBuffers; }
 
     bool filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const override;

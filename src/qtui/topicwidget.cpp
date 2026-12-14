@@ -28,11 +28,53 @@
 #include "uistyle.h"
 #include "util.h"
 
+#include <QHBoxLayout>
+#include <QPainter>
+#include <QToolButton>
+
+namespace {
+
+// Three shrinking lines (filter); with a plus when the hidden messages are shown
+QIcon filterIcon(bool shown, const QColor& color)
+{
+    QPixmap pixmap(48, 48);
+    pixmap.fill(Qt::transparent);
+    QPainter p(&pixmap);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.scale(2, 2);
+    p.setPen(QPen(color, 2, Qt::SolidLine, Qt::RoundCap));
+    if (shown) {
+        p.drawLine(QLineF(2, 5, 12, 5));
+        p.drawLine(QLineF(16, 5, 22, 5));
+        p.drawLine(QLineF(19, 2, 19, 8));
+    }
+    else {
+        p.drawLine(QLineF(2, 5, 22, 5));
+    }
+    p.drawLine(QLineF(6, 12, 18, 12));
+    p.drawLine(QLineF(9, 19, 15, 19));
+    return QIcon(pixmap);
+}
+
+}  // namespace
+
 TopicWidget::TopicWidget(QWidget* parent)
     : AbstractItemView(parent)
 {
     ui.setupUi(this);
     ui.topicEditButton->setIcon(icon::get("edit-rename"));
+
+    _filterButton = new QToolButton(this);
+    _filterButton->setCheckable(true);
+    _filterButton->setAutoRaise(true);
+    if (auto* row = qobject_cast<QHBoxLayout*>(ui.topicEditButton->parentWidget()->layout()))
+        row->insertWidget(row->indexOf(ui.topicEditButton), _filterButton);
+    connect(_filterButton, &QToolButton::clicked, this, [this]() { Client::toggleShowFiltered(_bufferId); });
+    connect(Client::instance(), &Client::showFilteredChanged, this, [this](BufferId id) {
+        if (id == _bufferId)
+            updateFilterButton();
+    });
+    updateFilterButton();
     ui.topicLineEdit->setLineWrapEnabled(true);
     ui.topicLineEdit->installEventFilter(this);
 
@@ -103,6 +145,8 @@ void TopicWidget::setTopic(const QModelIndex& index)
     bool readonly = true;
 
     BufferId id = index.data(NetworkModel::BufferIdRole).value<BufferId>();
+    _bufferId = id;
+    updateFilterButton();
     if (id.isValid()) {
         QModelIndex index0 = index.sibling(index.row(), 0);
         const Network* network = Client::network(Client::networkModel()->networkId(id));
@@ -300,4 +344,16 @@ QString TopicWidget::sanitizeTopic(const QString& topic)
     }
 
     return result;
+}
+
+void TopicWidget::updateFilterButton()
+{
+    if (!_filterButton)
+        return;
+    bool shown = _bufferId.isValid() && Client::showsFiltered(_bufferId);
+    _filterButton->setEnabled(_bufferId.isValid());
+    _filterButton->setChecked(shown);
+    _filterButton->setIcon(filterIcon(shown, palette().color(QPalette::ButtonText)));
+    _filterButton->setToolTip(shown ? tr("Hide filtered messages again (Alt+-)")
+                                    : tr("Show filtered messages in this chat for now (Alt+-)"));
 }
