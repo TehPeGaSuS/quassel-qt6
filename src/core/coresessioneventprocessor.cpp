@@ -1327,8 +1327,9 @@ void CoreSessionEventProcessor::processIrcEvent352(IrcEvent* e)
                               e->params().last().section(" ", 1));
     }
 
-    // Check if channel name has a who in progress.
-    if (coreNetwork(e)->isAutoWhoInProgress(channel)) {
+    // Hide replies to our own automatic WHO: a channel's, or a single nick's (the server then puts
+    // "*" or some shared channel where the channel goes, so check the nick too)
+    if (coreNetwork(e)->isAutoWhoInProgress(channel) || coreNetwork(e)->isAutoWhoInProgress(e->params()[4])) {
         e->setFlag(EventManager::Silent);
     }
 }
@@ -1437,8 +1438,9 @@ void CoreSessionEventProcessor::processIrcEvent354(IrcEvent* e)
         }
     }
 
-    // Check if channel name has a who in progress.
-    if (coreNetwork(e)->isAutoWhoInProgress(channel)) {
+    // Hide replies to our own automatic WHO: a channel's, or a single nick's (the server then puts
+    // "*" or some shared channel where the channel goes, so check the nick too)
+    if (coreNetwork(e)->isAutoWhoInProgress(channel) || coreNetwork(e)->isAutoWhoInProgress(e->params()[5])) {
         e->setFlag(EventManager::Silent);
     }
 }
