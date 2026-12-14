@@ -71,8 +71,11 @@ FileUploadSettingsPage::FileUploadSettingsPage(QWidget* parent)
     _jsonPath = new QLineEdit(_customBox);
     _jsonPath->setPlaceholderText(tr("Empty if the reply is just the link; e.g. files.0.url for JSON"));
     custom->addRow(tr("Link in JSON reply:"), _jsonPath);
-    auto* hint = new QLabel(tr("Works with any host that accepts <tt>curl -F file=@picture.png https://host/</tt>."), _customBox);
+    auto* hint = new QLabel(tr("Works with any host that accepts <tt>curl -F file=@picture.png https://host/</tt>. "
+                                    "To host your own, <a href=\"https://github.com/Rouji/single_php_filehost\">single_php_filehost</a> "
+                                    "works with the defaults."), _customBox);
     hint->setWordWrap(true);
+    hint->setOpenExternalLinks(true);
     custom->addRow(QString(), hint);
     layout->addWidget(_customBox);
 
