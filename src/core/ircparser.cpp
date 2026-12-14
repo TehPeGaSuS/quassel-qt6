@@ -319,7 +319,12 @@ void IrcParser::processNetworkIncoming(NetworkDataEvent* e)
                     if (!target.isEmpty() && net->prefixes().contains(target.at(0)))
                         target = target.mid(1);
 
-                    if (!net->isChannelName(target)) {
+                    if (!net->isChannelName(target) && !isSelfMessage && !prefix.contains('!')) {
+                        // A server notice (the sender has no nick!user@host): it belongs in the
+                        // status buffer, not in a query named after the server
+                        target = QString();
+                    }
+                    else if (!net->isChannelName(target)) {
                         // For self-messages, keep the target, don't set it to the sender prefix
                         if (!isSelfMessage) {
                             target = nickFromMask(prefix);

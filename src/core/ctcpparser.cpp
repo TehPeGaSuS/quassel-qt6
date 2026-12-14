@@ -167,6 +167,11 @@ void CtcpParser::parse(IrcEventRawMessage* e, Message::Type messagetype)
 
     Message::Flags flags = (ctcptype == CtcpEvent::Reply && !e->network()->isChannelName(e->target())) ? Message::Redirected : Message::None;
 
+    // Notices from a server (no nick!user@host) are server notices, so the clients can redirect
+    // them separately from notices sent by users and services
+    if (ctcptype == CtcpEvent::Reply && !e->prefix().contains('!') && !e->network()->isChannelName(e->target()))
+        flags |= Message::ServerMsg;
+
     bool isStatusMsg = false;
 
     // First remove all statusmsg prefix characters that are not also channel prefix characters.
