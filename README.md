@@ -59,6 +59,11 @@ sudo apt install build-essential cmake ninja-build git \
 `libqt6sql6-psql` is only needed for a core using PostgreSQL;
 `libkf6sonnet-dev` (spell checking) only for the client.
 
+> [!NOTE]
+> The core finds its database drivers at runtime: without `libqt6sql6-sqlite`
+> or `libqt6sql6-psql` installed it simply won't offer that database at setup
+> (no error).
+
 Then:
 
 ```sh
