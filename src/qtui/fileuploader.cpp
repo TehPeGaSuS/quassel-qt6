@@ -49,7 +49,6 @@ constexpr qint64 MaxUploadBytes = 512LL * 1024 * 1024;  // hosts have their own 
 QList<FileUploader::Service> FileUploader::presets()
 {
     return {
-        {"0x0", "0x0.st", QUrl("https://0x0.st"), "file", {}, {}, {}},
         {"catbox", "catbox.moe", QUrl("https://catbox.moe/user/api.php"), "fileToUpload", {"reqtype=fileupload"}, {}, {}},
         {"litterbox", tr("Litterbox (deleted after 24 hours)"), QUrl("https://litterbox.catbox.moe/resources/internals/api.php"),
          "fileToUpload", {"reqtype=fileupload", "time=24h"}, {}, {}},
