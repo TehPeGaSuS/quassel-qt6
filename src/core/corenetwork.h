@@ -525,8 +525,8 @@ private:
 
 public:
 
-    // Avatars from IRCv3 metadata (key "avatar"). Works without the draft/metadata cap, which
-    // bouncers like ZNC don't pass on: SUB and GET are plain commands.
+    // Avatars from IRCv3 metadata (key "avatar"). GET works without the cap (bouncers like ZNC
+    // don't pass it on); SUB for live changes only once draft/metadata(-2) is enabled.
     //! ISUPPORT announced METADATA: subscribe to avatar changes
     void metadataSupportAnnounced();
     //! A METADATA notification or 761 reply for a nick; empty url = avatar removed
@@ -552,6 +552,7 @@ private:
     QHash<QString, QString> _avatars;  // lower-case nick -> avatar URL
     QSet<QString> _avatarRequested;    // lower-case nicks we sent METADATA GET for
     bool _metadataSubPending{false};    // our SUB's 762 "end of metadata" is still to come
+    bool _metadataSubscribed{false};    // SUB sent on this connection
     QSet<QString> _monitorSeen;      // lower-case nicks the server has reported since connecting
     QSet<QString> _monitorOnline;    // lower-case nicks currently reported online
     QSet<QString> _monitorAnnounce;  // just added: announce their first report

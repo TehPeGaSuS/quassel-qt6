@@ -196,6 +196,13 @@ namespace IrcCap {
     }
 
     /**
+     * IRCv3 metadata (avatars): "draft/metadata" in UnrealIRCd's module, "draft/metadata-2" in the
+     * current draft. Subscribing to avatar changes is only done once one of them is enabled.
+     */
+    const QString METADATA = "draft/metadata";
+    const QString METADATA_2 = "draft/metadata-2";
+
+    /**
      * List of capabilities currently implemented and requested during capability negotiation.
      */
     const QStringList knownCaps = QStringList{ACCOUNT_NOTIFY,
@@ -209,6 +216,8 @@ namespace IrcCap {
                                               EXTENDED_JOIN,
                                               INVITE_NOTIFY,
                                               MESSAGE_TAGS,
+                                              METADATA,
+                                              METADATA_2,
                                               MULTI_PREFIX,
                                               SASL,
                                               SETNAME,

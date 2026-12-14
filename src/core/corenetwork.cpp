@@ -354,6 +354,7 @@ void CoreNetwork::connectToIrc(bool reconnecting)
     _avatars.clear();
     _avatarRequested.clear();
     _metadataSubPending = false;
+    _metadataSubscribed = false;
     _saslMechanism.clear();
     _saslScramFailed = false;
 
@@ -1392,6 +1393,10 @@ void CoreNetwork::serverCapAcknowledged(const QString& capability)
         if (_autoWhoQueue.isEmpty())
             _autoWhoTimer.stop();
     }
+
+    // Metadata cap enabled later (CAP NEW): subscribe now if ISUPPORT already announced METADATA
+    if (capability == IrcCap::METADATA || capability == IrcCap::METADATA_2)
+        metadataSupportAnnounced();
 
     // Handle capabilities that require further messages sent to the IRC server
     // If you change this list, ALSO change the list in CoreNetwork::capsRequiringConfiguration
@@ -2565,8 +2570,13 @@ void CoreNetwork::handleMonitorListFull(const QStringList& nicks)
 
 void CoreNetwork::metadataSupportAnnounced()
 {
-    if (!isConnected())
+    // SUB only with the cap: without it (e.g. behind ZNC, which doesn't pass it on) the subscription
+    // would be shared by every client of the bouncer, which then sees METADATA lines it can't parse.
+    // GET on demand still works without the cap.
+    if (!isConnected() || _metadataSubscribed || support("METADATA").isNull()
+        || !(capEnabled(IrcCap::METADATA) || capEnabled(IrcCap::METADATA_2)))
         return;
+    _metadataSubscribed = true;
     _metadataSubPending = true;
     putRawLine(serverEncode(QStringLiteral("METADATA * SUB avatar")), true);
 }
