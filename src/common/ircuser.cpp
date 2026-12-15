@@ -134,6 +134,14 @@ void IrcUser::setRealName(const QString& realName)
     }
 }
 
+void IrcUser::setAvatarUrl(const QString& avatarUrl)
+{
+    if (_avatarUrl != avatarUrl) {
+        _avatarUrl = avatarUrl;
+        SYNC(ARG(avatarUrl))
+    }
+}
+
 void IrcUser::setAccount(const QString& account)
 {
     if (_account != account) {

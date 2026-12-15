@@ -69,6 +69,7 @@ public:
         BufferMarkAsRead = 0x50,
         BufferMute = 0x60,
         BufferLogExport = 0x70,
+        BufferPin = 0x80,
 
         // Hide actions
         HideMask = 0x0f00,

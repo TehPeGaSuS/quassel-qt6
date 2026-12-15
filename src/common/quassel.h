@@ -149,6 +149,7 @@ public:
         LogExport,            ///< Log exports built by the core in the background, downloaded by clients
         Typing,               ///< IRCv3 typing notifications relayed between clients and IRC
         HistorySearch,        ///< Search the whole stored history on the core
+        UserAvatars,          ///< IrcUser carries its IRCv3 metadata avatar URL
     };
     Q_ENUM(Feature)
 

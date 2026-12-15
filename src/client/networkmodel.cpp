@@ -30,6 +30,7 @@
 #include "buffersettings.h"
 #include "buffersyncer.h"
 #include "client.h"
+#include "syncedsettings.h"
 #include "clientignorelistmanager.h"
 #include "clientsettings.h"
 #include "ircchannel.h"
@@ -393,6 +394,8 @@ QVariant BufferItem::data(int column, int role) const
         return (int)activityLevel();
     case NetworkModel::BufferMutedRole:
         return NetworkModel::isBufferMuted(bufferInfo().bufferId());
+    case NetworkModel::BufferPinnedRole:
+        return NetworkModel::isBufferPinned(bufferInfo().bufferId());
     case NetworkModel::BufferFirstUnreadMsgIdRole:
         return QVariant::fromValue(firstUnreadMsgId());
     case NetworkModel::MarkerLineMsgIdRole:
@@ -1703,6 +1706,33 @@ void NetworkModel::setBufferMuted(BufferId bufferId, bool muted)
     }
     BufferSettings(bufferId).setValue("Muted", muted);
     bufferMutedChanged(bufferId, muted);
+}
+
+bool NetworkModel::isBufferPinned(BufferId bufferId)
+{
+    if (SyncedSettings* synced = Client::syncedSettings())
+        return synced->value(pinnedKey(bufferId)).toString() == QLatin1String("1");
+    return BufferSettings(bufferId).value("Pinned", false).toBool();
+}
+
+void NetworkModel::setBufferPinned(BufferId bufferId, bool pinned)
+{
+    if (isBufferPinned(bufferId) == pinned)
+        return;
+    if (SyncedSettings* synced = Client::syncedSettings()) {
+        // The core syncs the change back, see Client::onSyncedSettingChanged()
+        synced->requestSet(pinnedKey(bufferId), pinned ? QVariant(QStringLiteral("1")) : QVariant());
+        return;
+    }
+    BufferSettings(bufferId).setValue("Pinned", pinned);
+    bufferPinnedChanged(bufferId);
+}
+
+void NetworkModel::bufferPinnedChanged(BufferId bufferId)
+{
+    BufferItem* item = findBufferItem(bufferId);
+    if (item)
+        emit item->dataChanged();
 }
 
 void NetworkModel::bufferMutedChanged(BufferId bufferId, bool muted)

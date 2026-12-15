@@ -332,6 +332,7 @@ public:
         BufferFirstUnreadMsgIdRole,
         MarkerLineMsgIdRole,
         BufferMutedRole,  ///< Muted chat: no notifications, no unread/highlight state in lists
+        BufferPinnedRole,  ///< Pinned chat: sorted right under its network's status entry
     };
 
     enum ItemType
@@ -376,6 +377,11 @@ public:
 
     // Muting is a per-client setting (stored in the client's buffer settings)
     static bool isBufferMuted(BufferId bufferId);
+    //! Pins are synced through the core (Buffer/<id>/Pinned, shared with QuasselPocket)
+    //! when it has SyncedSettings, otherwise kept in this client's settings
+    static bool isBufferPinned(BufferId bufferId);
+    void setBufferPinned(BufferId bufferId, bool pinned);
+    static QString pinnedKey(BufferId bufferId) { return QStringLiteral("Buffer/%1/Pinned").arg(bufferId.toInt()); }
     void setBufferMuted(BufferId bufferId, bool muted);
     BufferInfo bufferInfo(BufferId bufferId) const;
     MsgId lastSeenMsgId(BufferId bufferId) const;
@@ -400,6 +406,7 @@ public slots:
     void bufferActivityChanged(BufferId, Message::Types);
     void highlightCountChanged(BufferId, int);
     void bufferMutedChanged(BufferId bufferId, bool muted);
+    void bufferPinnedChanged(BufferId bufferId);
 
 signals:
     void requestSetLastSeenMsg(BufferId buffer, MsgId msg);

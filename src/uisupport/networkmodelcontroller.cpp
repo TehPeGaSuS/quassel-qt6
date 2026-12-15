@@ -371,6 +371,17 @@ void NetworkModelController::handleBufferAction(ActionType type, QAction*)
     if (type == BufferRemove) {
         removeBuffers(indexList());
     }
+    else if (type == BufferPin) {
+        // Toggle based on the first selected chat, applied to all of them
+        bool pin = true;
+        if (!indexList().isEmpty())
+            pin = !indexList().first().data(NetworkModel::BufferPinnedRole).toBool();
+        for (const QModelIndex& index : indexList()) {
+            BufferId bufferId = index.data(NetworkModel::BufferIdRole).value<BufferId>();
+            if (bufferId.isValid())
+                Client::networkModel()->setBufferPinned(bufferId, pin);
+        }
+    }
     else if (type == BufferMute) {
         // Toggle based on the first selected chat, applied to all of them
         bool mute = true;

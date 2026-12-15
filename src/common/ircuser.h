@@ -45,6 +45,7 @@ class COMMON_EXPORT IrcUser : public SyncableObject
     Q_PROPERTY(QString host READ host WRITE setHost)
     Q_PROPERTY(QString nick READ nick WRITE setNick)
     Q_PROPERTY(QString realName READ realName WRITE setRealName)
+    Q_PROPERTY(QString avatarUrl READ avatarUrl WRITE setAvatarUrl)
     Q_PROPERTY(QString account READ account WRITE setAccount)
     Q_PROPERTY(bool away READ isAway WRITE setAway)
     Q_PROPERTY(QString awayMessage READ awayMessage WRITE setAwayMessage)
@@ -67,6 +68,7 @@ public:
     inline QString host() const { return _host; }
     inline QString nick() const { return _nick; }
     inline QString realName() const { return _realName; }
+    inline QString avatarUrl() const { return _avatarUrl; }
     /**
      * Account name, e.g. NickServ/SASL account
      *
@@ -142,6 +144,7 @@ public slots:
     void setHost(const QString& host);
     void setNick(const QString& nick);
     void setRealName(const QString& realName);
+    void setAvatarUrl(const QString& avatarUrl);
     /**
      * Set account name, e.g. NickServ/SASL account
      *
@@ -228,6 +231,7 @@ private:
     QString _user;
     QString _host;
     QString _realName;
+    QString _avatarUrl;
     QString _account;  /// Account name, e.g. NickServ/SASL account
     QString _awayMessage;
     bool _away;

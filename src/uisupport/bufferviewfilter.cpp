@@ -445,6 +445,17 @@ bool BufferViewFilter::bufferLessThan(const QModelIndex& source_left, const QMod
         }
         // Otherwise, do the normal sorting (sorting happens within each priority bracket)
     }
+    // Pinned chats come right after the network's status entry
+    {
+        const bool leftStatus = sourceModel()->data(source_left, NetworkModel::BufferTypeRole).toInt() == BufferInfo::StatusBuffer;
+        const bool rightStatus = sourceModel()->data(source_right, NetworkModel::BufferTypeRole).toInt() == BufferInfo::StatusBuffer;
+        if (leftStatus != rightStatus)
+            return leftStatus;
+        const bool leftPinned = sourceModel()->data(source_left, NetworkModel::BufferPinnedRole).toBool();
+        const bool rightPinned = sourceModel()->data(source_right, NetworkModel::BufferPinnedRole).toBool();
+        if (leftPinned != rightPinned)
+            return leftPinned;
+    }
     if (config() && config()->sortAlphabetically()) {
         // Sort live by type and name. The stored buffer list is only alphabetical at
         // insertion time, so it drifts after query renames, other clients' changes, or

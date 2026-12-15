@@ -903,6 +903,9 @@ QVariantMap Network::initIrcUsersAndChannels() const
         QHash<QString, IrcUser*>::const_iterator end = _ircUsers.end();
         while (it != end) {
             QVariantMap map = it.value()->toVariantMap();
+            // Clients without UserAvatars don't know the field
+            if (!proxy()->targetPeer()->hasFeature(Quassel::Feature::UserAvatars))
+                map.remove("avatarUrl");
             // If the peer doesn't support LongTime, replace the lastAwayMessageTime field
             // with the 32-bit numerical seconds value (lastAwayMessage) used in older versions
             if (!proxy()->targetPeer()->hasFeature(Quassel::Feature::LongTime)) {

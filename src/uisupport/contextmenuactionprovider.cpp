@@ -47,6 +47,7 @@ ContextMenuActionProvider::ContextMenuActionProvider(QObject* parent)
     registerAction(BufferRemove, tr("Delete Chat(s)..."));
     registerAction(BufferMarkAsRead, icon::get("mail-mark-read"), tr("Mark as Read"));
     registerAction(BufferMute, icon::get("audio-volume-muted"), tr("Mute"));
+    registerAction(BufferPin, icon::get("pin"), tr("Pin to top"));
     registerAction(NetworkMarkAllAsRead, icon::get("mail-mark-read"), tr("Mark All Chats as Read"));
     registerAction(NetworkLogExport, icon::get("document-save"), tr("Export Logs..."));
     registerAction(BufferLogExport, icon::get("document-save"), tr("Export Log..."));
@@ -353,6 +354,10 @@ void ContextMenuActionProvider::addBufferItemActions(QMenu* menu, const QModelIn
     addAction(BufferLogExport, menu, Client::logExportManager() != nullptr);
     if (Action* mute = addAction(BufferMute, menu, index))
         mute->setText(index.data(NetworkModel::BufferMutedRole).toBool() ? tr("Unmute") : tr("Mute"));
+    if (bufferInfo.type() == BufferInfo::ChannelBuffer || bufferInfo.type() == BufferInfo::QueryBuffer) {
+        if (Action* pin = addAction(BufferPin, menu, index))
+            pin->setText(index.data(NetworkModel::BufferPinnedRole).toBool() ? tr("Unpin") : tr("Pin to top"));
+    }
     menu->addSeparator();
     switch (bufferInfo.type()) {
     case BufferInfo::ChannelBuffer:

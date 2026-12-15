@@ -720,6 +720,11 @@ void Client::onSyncedSettingsInitDone()
 void Client::onSyncedSettingChanged(const QString& key, const QVariant& value)
 {
     BufferSettings::applySyncedValue(key, value);
+    // Buffer/<id>/Pinned: re-sort that chat in every list
+    static const QRegularExpression pinned(QStringLiteral("^Buffer/(\\d+)/Pinned$"));
+    const auto match = pinned.match(key);
+    if (match.hasMatch() && _networkModel)
+        _networkModel->bufferPinnedChanged(BufferId(match.captured(1).toInt()));
 }
 
 bool Client::showsFiltered(BufferId id)

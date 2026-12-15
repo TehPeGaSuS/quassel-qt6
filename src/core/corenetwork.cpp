@@ -2586,10 +2586,25 @@ void CoreNetwork::setAvatar(const QString& nick, const QString& url)
     if (nick.isEmpty() || isChannelName(nick))
         return;
     const QUrl parsed(url, QUrl::StrictMode);
-    if (url.isEmpty() || url.size() > 1024 || !parsed.isValid() || (parsed.scheme() != "https" && parsed.scheme() != "http"))
+    const bool valid = !(url.isEmpty() || url.size() > 1024 || !parsed.isValid() || (parsed.scheme() != "https" && parsed.scheme() != "http"));
+    if (!valid)
         _avatars.remove(nick.toLower());
     else
         _avatars[nick.toLower()] = url;
+    if (IrcUser* user = ircUser(nick))
+        syncAvatar(user, valid ? url : QString());
+}
+
+void CoreNetwork::syncAvatar(IrcUser* user, const QString& url)
+{
+    if (!user || user->avatarUrl() == url)
+        return;
+    // Only to clients that know the field (older ones would log "no slot" for every change)
+    QSet<Peer*> peers;
+    for (Peer* peer : proxy()->peers())
+        if (peer->hasFeature(Quassel::Feature::UserAvatars))
+            peers.insert(peer);
+    proxy()->restrictTargetPeers(peers, [&] { user->setAvatarUrl(url); });
 }
 
 void CoreNetwork::renameAvatar(const QString& oldNick, const QString& newNick)
@@ -2612,8 +2627,12 @@ QString CoreNetwork::avatarFor(const QString& nick, bool request)
 {
     const QString key = nick.toLower();
     auto it = _avatars.constFind(key);
-    if (it != _avatars.constEnd())
+    if (it != _avatars.constEnd()) {
+        // Users that joined after their avatar was learnt get it on their next message
+        if (IrcUser* user = ircUser(nick))
+            syncAvatar(user, *it);
         return *it;
+    }
     if (request && isConnected() && !nick.isEmpty() && !support("METADATA").isNull() && !_avatarRequested.contains(key)) {
         _avatarRequested.insert(key);
         putBulkLine(serverEncode(QStringLiteral("METADATA %1 GET avatar").arg(nick)));
