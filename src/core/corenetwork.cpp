@@ -126,6 +126,17 @@ CoreNetwork::CoreNetwork(const NetworkId& networkid, CoreSession* session)
     , _lastUsedServerIndex(0)
     , _requestedUserModes('-')
 {
+    // Remembered avatars: shown right away after a core restart or reconnect,
+    // until the server tells us something newer.
+    loadAvatars();
+    _avatarSaveTimer.setSingleShot(true);
+    _avatarSaveTimer.setInterval(10000);
+    connect(&_avatarSaveTimer, &QTimer::timeout, this, &CoreNetwork::saveAvatars);
+    connect(this, &Network::ircUserAdded, this, [this](IrcUser* user) {
+        auto it = _avatars.constFind(user->nick().toLower());
+        if (it != _avatars.constEnd())
+            syncAvatar(user, *it);
+    });
     // Check if raw IRC logging is enabled
     _debugLogRawIrc = (Quassel::isOptionSet("debug-irc") || Quassel::isOptionSet("debug-irc-id"));
     _debugLogRawNetId = Quassel::optionValue("debug-irc-id").toInt();
@@ -201,6 +212,8 @@ CoreNetwork::CoreNetwork(const NetworkId& networkid, CoreSession* session)
 
 CoreNetwork::~CoreNetwork()
 {
+    if (_avatarSaveTimer.isActive())
+        saveAvatars();
     // Ensure we don't get any more signals from the socket while shutting down
     if (_socket) {
         disconnect(_socket.get(), nullptr, this, nullptr);
@@ -351,7 +364,6 @@ void CoreNetwork::connectToIrc(bool reconnecting)
     _capRequestSent.clear();
     _capRequestTimer.stop();
     _historyBatches.clear();
-    _avatars.clear();
     _avatarRequested.clear();
     _metadataSubPending = false;
     _metadataSubscribed = false;
@@ -2587,10 +2599,14 @@ void CoreNetwork::setAvatar(const QString& nick, const QString& url)
         return;
     const QUrl parsed(url, QUrl::StrictMode);
     const bool valid = !(url.isEmpty() || url.size() > 1024 || !parsed.isValid() || (parsed.scheme() != "https" && parsed.scheme() != "http"));
-    if (!valid)
-        _avatars.remove(nick.toLower());
-    else
-        _avatars[nick.toLower()] = url;
+    const QString key = nick.toLower();
+    if (valid ? _avatars.value(key) != url : _avatars.contains(key)) {
+        if (valid)
+            _avatars[key] = url;
+        else
+            _avatars.remove(key);
+        avatarsChanged();
+    }
     if (IrcUser* user = ircUser(nick))
         syncAvatar(user, valid ? url : QString());
 }
@@ -2617,6 +2633,7 @@ void CoreNetwork::renameAvatar(const QString& oldNick, const QString& newNick)
         _avatars[newKey] = _avatars.take(oldKey);
     else
         _avatars.remove(newKey);
+    avatarsChanged();
     if (_avatarRequested.remove(oldKey))
         _avatarRequested.insert(newKey);
     else
@@ -2650,4 +2667,30 @@ bool CoreNetwork::takeMetadataSubEnd()
     const bool pending = _metadataSubPending;
     _metadataSubPending = false;
     return pending;
+}
+
+static QString avatarSettingName(NetworkId id)
+{
+    return QStringLiteral("NetworkAvatars/%1").arg(id.toInt());
+}
+
+void CoreNetwork::loadAvatars()
+{
+    const QVariantMap map = Core::getUserSetting(_coreSession->user(), avatarSettingName(networkId())).toMap();
+    for (auto it = map.constBegin(); it != map.constEnd(); ++it)
+        _avatars.insert(it.key(), it.value().toString());
+}
+
+void CoreNetwork::saveAvatars()
+{
+    QVariantMap map;
+    for (auto it = _avatars.constBegin(); it != _avatars.constEnd(); ++it)
+        map.insert(it.key(), it.value());
+    Core::setUserSetting(_coreSession->user(), avatarSettingName(networkId()), map);
+}
+
+void CoreNetwork::avatarsChanged()
+{
+    if (!_avatarSaveTimer.isActive())
+        _avatarSaveTimer.start();
 }

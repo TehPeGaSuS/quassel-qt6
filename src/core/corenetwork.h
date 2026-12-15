@@ -552,6 +552,10 @@ private:
     void sendMonitor(char op, const QStringList& nicks);
     QHash<QString, QString> _avatars;  // lower-case nick -> avatar URL
     QSet<QString> _avatarRequested;    // lower-case nicks we sent METADATA GET for
+    QTimer _avatarSaveTimer;           // batches writes of _avatars to the database
+    void loadAvatars();
+    void saveAvatars();
+    void avatarsChanged();
     bool _metadataSubPending{false};    // our SUB's 762 "end of metadata" is still to come
     bool _metadataSubscribed{false};    // SUB sent on this connection
     QSet<QString> _monitorSeen;      // lower-case nicks the server has reported since connecting
