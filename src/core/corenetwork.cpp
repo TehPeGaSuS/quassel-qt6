@@ -945,7 +945,9 @@ void CoreNetwork::onSocketDisconnected()
     else if (_autoReconnectCount != 0) {
         setConnectionState(Network::Reconnecting);
         if (_autoReconnectCount == -1 || _autoReconnectCount == autoReconnectRetries())
-            doAutoReconnect();  // first try is immediate
+            // First try is immediate, but not from in here: this can run inside the socket's own error
+            // handling (a failed TLS handshake), and reconnecting the same QSslSocket there crashes Qt.
+            QTimer::singleShot(0, this, &CoreNetwork::doAutoReconnect);
         else
             _autoReconnectTimer.start();
     }
