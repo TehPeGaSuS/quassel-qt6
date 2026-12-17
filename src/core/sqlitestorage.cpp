@@ -1086,6 +1086,7 @@ QHash<QString, QString> SqliteStorage::persistentChannels(UserId user, const Net
             persistentChans[query.value(0).toString()] = query.value(1).toString();
         }
     }
+    db.commit();  // or the read lock stays and blocks the other users' writes
     unlock();
     return persistentChans;
 }
@@ -1704,6 +1705,7 @@ QHash<QString, QByteArray> SqliteStorage::bufferCiphers(UserId user, const Netwo
             bufferCiphers[query.value(0).toString()] = QByteArray::fromHex(query.value(1).toString().toUtf8());
         }
     }
+    db.commit();  // or the read lock stays and blocks the other users' writes
     unlock();
     return bufferCiphers;
 }
