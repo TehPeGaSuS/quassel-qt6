@@ -328,7 +328,7 @@ void InputWidget::chooseFilesToUpload()
     if (paths.isEmpty())
         return;
     for (const QString& path : paths)
-        _uploadQueue.append({path, {}, {}});
+        _uploadQueue.append(PendingUpload{path, {}, {}});
     uploadNext();  // picked on purpose: no extra confirmation
 }
 
@@ -343,7 +343,7 @@ void InputWidget::uploadFiles(const QStringList& paths)
     if (!confirmUpload(what))
         return;
     for (const QString& path : paths)
-        _uploadQueue.append({path, {}, {}});
+        _uploadQueue.append(PendingUpload{path, {}, {}});
     uploadNext();
 }
 

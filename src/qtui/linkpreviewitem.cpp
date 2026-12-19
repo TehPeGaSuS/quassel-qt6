@@ -112,11 +112,14 @@ bool LinkPreviewItem::isLocalHost(const QUrl& url)
         return host.isEmpty() || !host.contains('.') || host == "localhost" || host.endsWith(".localhost") || host.endsWith(".local")
                || host.endsWith(".lan") || host.endsWith(".internal") || host.endsWith(".home.arpa");
     }
-    if (addr.isLoopback() || addr.isLinkLocal() || addr.isPrivateUse() || addr.isSiteLocal() || addr.isUniqueLocalUnicast()
+    if (addr.isLoopback() || addr.isLinkLocal() || addr.isSiteLocal() || addr.isUniqueLocalUnicast()
         || addr.isNull() || addr == QHostAddress::Any || addr == QHostAddress::AnyIPv6)
         return true;
     if (addr.protocol() == QAbstractSocket::IPv4Protocol) {
         const quint32 v4 = addr.toIPv4Address();
+        // Private networks; QHostAddress::isPrivateUse() needs Qt 6.6
+        if ((v4 >> 24) == 10 || (v4 >> 20) == (172 << 4 | 1) || (v4 >> 16) == (192 << 8 | 168))
+            return true;
         if ((v4 >> 24) == 0 || (v4 >> 22) == (100 << 2 | 1))  // 0.0.0.0/8, 100.64.0.0/10 (CGNAT)
             return true;
     }
