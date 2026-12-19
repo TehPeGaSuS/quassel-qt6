@@ -112,7 +112,7 @@ void CoreLogExportManager::load()
         file.close();
         const QString id = info.completeBaseName();
         entry["id"] = id;
-        entry["created"] = QDateTime::fromMSecsSinceEpoch(qint64(entry.value("created").toDouble()), QTimeZone::UTC);
+        entry["created"] = QDateTime::fromMSecsSinceEpoch(qint64(entry.value("created").toDouble()), QTimeZone::utc());
         entry["progress"] = entry.value("state").toString() == "ready" ? 100 : 0;
         if (entry.value("state").toString() == "running") {
             // The core stopped while this was being built

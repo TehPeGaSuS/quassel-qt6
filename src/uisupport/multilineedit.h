@@ -152,6 +152,7 @@ private:
 
     QMap<QString, QString> _mircColorMap;
 
+    bool _fileHandling{false};
 #if defined HAVE_SONNET && !defined HAVE_KDE
     // This member function is provided by KTextEdit
     Sonnet::Highlighter* highlighter() const;
@@ -160,7 +161,6 @@ private slots:
     void setSpellCheckEnabled(bool enabled);
 
 private:
-    bool _fileHandling{false};
     Sonnet::SpellCheckDecorator* _spellCheckDecorator{nullptr};
 #endif
 };
