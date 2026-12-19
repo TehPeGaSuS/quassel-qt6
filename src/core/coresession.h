@@ -130,6 +130,9 @@ public slots:
     void createIdentity(const Identity& identity, const QVariantMap& additional);
     void createIdentity(const CoreIdentity& identity);
 
+    //! Store an uploaded avatar; the client that sent it gets avatarUploaded() with its link
+    void uploadAvatar(const QString& request, const QByteArray& png);
+
     //! Remove identity and propagate that fact to the clients.
     /** \param identity The identity to be removed.
      */
@@ -193,6 +196,9 @@ signals:
      *  \param identity The identity that has been removed.
      */
     void identityRemoved(IdentityId identity);
+
+    //! Answer to uploadAvatar(): the link, or an error for the user
+    void avatarUploaded(const QString& request, const QString& link, const QString& error);
 
     void networkCreated(NetworkId);
     void networkRemoved(NetworkId);

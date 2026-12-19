@@ -21,6 +21,7 @@
 #include "core.h"
 
 #include "upstreampolicy.h"
+#include "avatarstore.h"
 
 #include <algorithm>
 
@@ -243,6 +244,10 @@ void Core::init()
         QString upstreamError;
         if (!UpstreamPolicy::init(&upstreamError))
             throw ExitException{EXIT_FAILURE, upstreamError};
+
+        QString avatarError;
+        if (!AvatarStore::init(&avatarError))
+            throw ExitException{EXIT_FAILURE, avatarError};
 
         // Backlog retention: option, or environment variable as a fallback
         auto retentionOption = [](const QString& option, const char* env) {

@@ -13,6 +13,7 @@ target_sources(${TARGET} PRIVATE
     corebuffersyncer.cpp
     coresyncedsettings.cpp
     corelogexportmanager.cpp
+    avatarstore.cpp
     upstreampolicy.cpp
     logexport.cpp
     coreadmin.cpp

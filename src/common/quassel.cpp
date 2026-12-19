@@ -385,6 +385,13 @@ void Quassel::setupCliParser()
             {"delete-empty-pm",
              tr("Once a day, delete private message chats that have no messages left (e.g. after --backlog-retention), "
                 "unless the other person is currently visible. Environment: QUASSEL_DELETE_EMPTY_PM=1.")},
+            {"avatar-dir",
+             tr("Let users upload avatars, and store them in this folder. Your web server has to serve it at --avatar-url, see the wiki. "
+                "Environment: QUASSEL_AVATAR_DIR."),
+             tr("folder")},
+            {"avatar-url",
+             tr("The public address of --avatar-dir, such as https://irc.example.org/qavatars/. Environment: QUASSEL_AVATAR_URL."),
+             tr("url")},
             {"upstream-user-ip",
              tr("Give each user their own source address for IRC connections: user N connects from range start + N + 1 "
                 "(like soju). One IPv6 and/or one IPv4 range. Needs a local route for the range, see the wiki. "

@@ -27,6 +27,7 @@
 
 #include <algorithm>
 
+#include "avatarstore.h"
 #include "core.h"
 #include "logexport.h"
 #include "quassel.h"
@@ -107,6 +108,10 @@ int Core::adminDelUser(const QString& username)
             return EXIT_FAILURE;
         }
     }
+    QString avatarError;
+    if (!AvatarStore::init(&avatarError))
+        qWarning() << qPrintable(avatarError);
+    AvatarStore::removeAll(user);
     _storage->delUser(user);
     out() << "Deleted user " << username << "." << Qt::endl;
     return EXIT_SUCCESS;

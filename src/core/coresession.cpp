@@ -33,6 +33,7 @@
 #include "corebufferviewmanager.h"
 #include "coredccconfig.h"
 #include "coreeventmanager.h"
+#include "avatarstore.h"
 #include "coreidentity.h"
 #include "coreignorelistmanager.h"
 #include "coreinfo.h"
@@ -110,6 +111,9 @@ CoreSession::CoreSession(UserId uid, bool restoreState, bool strictIdentEnabled,
     p->attachSlot(SIGNAL(createIdentity(Identity,QVariantMap)), this, selectOverload<const Identity&, const QVariantMap&>(&CoreSession::createIdentity));
     p->attachSlot(SIGNAL(removeIdentity(IdentityId)), this, &CoreSession::removeIdentity);
 
+    p->attachSlot(SIGNAL(uploadAvatar(QString,QByteArray)), this, &CoreSession::uploadAvatar);
+    p->attachSignal(this, &CoreSession::avatarUploaded);
+
     p->attachSignal(this, &CoreSession::networkCreated);
     p->attachSignal(this, &CoreSession::networkRemoved);
     p->attachSlot(SIGNAL(createNetwork(NetworkInfo,QStringList)), this,&CoreSession::createNetwork);
@@ -126,6 +130,8 @@ CoreSession::CoreSession(UserId uid, bool restoreState, bool strictIdentEnabled,
     data["quasselBuildDate"] = Quassel::buildInfo().commitDate;  // "BuildDate" for compatibility
     data["startTime"] = Core::startTime();
     data["sessionConnectedClients"] = 0;
+    if (AvatarStore::enabled())
+        data["avatarUploads"] = AvatarStore::baseUrl();  // clients offer uploads when this is there
     _coreInfo->setCoreData(data);
 
     loadSettings();
@@ -608,8 +614,25 @@ void CoreSession::saveIdentityAvatars()
     for (const CoreIdentity* identity : _identities)
         if (!identity->avatarUrl().isEmpty())
             avatars.insert(QString::number(identity->id().toInt()), identity->avatarUrl());
-    if (avatars != Core::getUserSetting(user(), identityAvatarsKey).toMap())
+    const QVariantMap before = Core::getUserSetting(user(), identityAvatarsKey).toMap();
+    if (avatars != before)
         Core::setUserSetting(user(), identityAvatarsKey, avatars);
+
+    QStringList inUse, dropped;
+    for (const QVariant& link : avatars)
+        inUse << link.toString();
+    for (const QVariant& link : before)
+        if (!inUse.contains(link.toString()))
+            dropped << link.toString();
+    AvatarStore::cleanup(user(), inUse, dropped);
+}
+
+void CoreSession::uploadAvatar(const QString& request, const QByteArray& png)
+{
+    saveIdentityAvatars();  // makes room
+    QString error;
+    const QString link = AvatarStore::add(user(), png, &error);
+    signalProxy()->restrictTargetPeers(signalProxy()->sourcePeer(), [&] { emit avatarUploaded(request, link, error); });
 }
 
 void CoreSession::removeIdentity(IdentityId id)
