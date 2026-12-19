@@ -20,6 +20,8 @@
 
 #include "testglobal.h"
 
+#include <atomic>
+
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QMetaObject>
@@ -60,7 +62,8 @@ public:
             return true;
         }
 
-        QSignalSpy shutdownSpy(_core, &Core::shutdownComplete);
+        // The core may finish before we start waiting, so remember that it did. QSignalSpy::wait() only counts later signals.
+        QObject::connect(_core, &Core::shutdownComplete, _core, [this]() { _didShutdown = true; }, Qt::DirectConnection);
         QObject::connect(_core, &Core::shutdownComplete, &_thread, &QThread::quit, Qt::UniqueConnection);
         QMetaObject::invokeMethod(
             _core,
@@ -74,16 +77,14 @@ public:
         QElapsedTimer timer;
         timer.start();
 
-        bool didShutdown = false;
-        while (timer.elapsed() < timeout && !didShutdown) {
-            didShutdown = shutdownSpy.wait(1000);
+        bool threadStopped = false;
+        while (timer.elapsed() < timeout && !threadStopped) {
             QCoreApplication::processEvents();
+            threadStopped = _thread.wait(10);
         }
 
-        const int remaining = std::max(0, timeout - static_cast<int>(timer.elapsed()));
-        const bool threadStopped = _thread.wait(remaining);
         QCoreApplication::processEvents();
-        return didShutdown && threadStopped;
+        return _didShutdown && threadStopped;
     }
 
     ~ThreadedCoreHarness()
@@ -94,6 +95,7 @@ public:
 private:
     QThread _thread;
     QPointer<Core> _core;
+    std::atomic_bool _didShutdown{false};
 };
 
 }  // namespace
