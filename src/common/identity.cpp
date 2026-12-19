@@ -74,6 +74,7 @@ Identity::Identity(const Identity& other, QObject* parent)
     , _kickReason(other.kickReason())
     , _partReason(other.partReason())
     , _quitReason(other.quitReason())
+    , _avatarUrl(other.avatarUrl())
 {
     init();
 }
@@ -307,6 +308,12 @@ void Identity::setQuitReason(const QString& reason)
 {
     _quitReason = reason;
     SYNC(ARG(reason))
+}
+
+void Identity::setAvatarUrl(const QString& url)
+{
+    _avatarUrl = url;
+    SYNC(ARG(url))
 }
 
 /***  ***/

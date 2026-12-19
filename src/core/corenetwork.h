@@ -527,11 +527,15 @@ public:
 
     // Avatars from IRCv3 metadata (key "avatar"). GET works without the cap (bouncers like ZNC
     // don't pass it on); SUB for live changes only once draft/metadata(-2) is enabled.
-    //! ISUPPORT announced METADATA: subscribe to avatar changes
+    //! Announced in ISUPPORT (older drafts) or only as a capability (draft/metadata-2)
+    bool metadataUsable() const;
+    //! The server supports METADATA: set our own avatar and subscribe to avatar changes
     void metadataSupportAnnounced();
     //! A METADATA notification or 761 reply for a nick; empty url = avatar removed
     void setAvatar(const QString& nick, const QString& link);
     void syncAvatar(IrcUser* user, const QString& url);
+    //! Set the identity's avatar link on this network, or take it away if it was emptied
+    void sendOwnAvatar();
     void renameAvatar(const QString& oldNick, const QString& newNick);
     //! Known avatar URL for nick; if unknown and request is true, asks the server once
     QString avatarFor(const QString& nick, bool request);
@@ -558,6 +562,8 @@ private:
     void avatarsChanged();
     bool _metadataSubPending{false};    // our SUB's 762 "end of metadata" is still to come
     bool _metadataSubscribed{false};    // SUB sent on this connection
+    bool _ownAvatarSent{false};         // our own avatar was set on this connection
+    QString _ownAvatar;                 // the link we last set here (kept in the database)
     QSet<QString> _monitorSeen;      // lower-case nicks the server has reported since connecting
     QSet<QString> _monitorOnline;    // lower-case nicks currently reported online
     QSet<QString> _monitorAnnounce;  // just added: announce their first report

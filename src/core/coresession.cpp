@@ -62,6 +62,8 @@ public:
     {}
 };
 
+static const QString identityAvatarsKey = QStringLiteral("IdentityAvatars");
+
 CoreSession::CoreSession(UserId uid, bool restoreState, bool strictIdentEnabled, QObject* parent)
     : QObject(parent)
     , _backgroundTaskHandler(new BackgroundTaskHandler(this))
@@ -237,7 +239,10 @@ void CoreSession::loadSettings()
     }
     // end of migration
 
-    for (const CoreIdentity& identity : Core::identities(user())) {
+    // Avatar links are kept as a user setting, so the identity table stays the same as upstream's
+    const QVariantMap avatars = Core::getUserSetting(user(), identityAvatarsKey).toMap();
+    for (CoreIdentity identity : Core::identities(user())) {
+        identity.setAvatarUrl(avatars.value(QString::number(identity.id().toInt())).toString());
         createIdentity(identity);
     }
 
@@ -559,8 +564,8 @@ void CoreSession::createIdentity(const Identity& identity, const QVariantMap& ad
     IdentityId id = Core::createIdentity(user(), coreIdentity);
     if (!id.isValid())
         return;
-    else
-        createIdentity(coreIdentity);
+    createIdentity(coreIdentity);
+    saveIdentityAvatars();
 }
 
 const QString CoreSession::strictCompliantIdent(const CoreIdentity* identity)
@@ -591,6 +596,20 @@ void CoreSession::updateIdentityBySender()
     if (!identity)
         return;
     Core::updateIdentity(user(), *identity);
+    saveIdentityAvatars();
+    for (CoreNetwork* net : _networks)
+        if (net->identity() == identity->id())
+            net->sendOwnAvatar();
+}
+
+void CoreSession::saveIdentityAvatars()
+{
+    QVariantMap avatars;
+    for (const CoreIdentity* identity : _identities)
+        if (!identity->avatarUrl().isEmpty())
+            avatars.insert(QString::number(identity->id().toInt()), identity->avatarUrl());
+    if (avatars != Core::getUserSetting(user(), identityAvatarsKey).toMap())
+        Core::setUserSetting(user(), identityAvatarsKey, avatars);
 }
 
 void CoreSession::removeIdentity(IdentityId id)
@@ -599,6 +618,7 @@ void CoreSession::removeIdentity(IdentityId id)
     if (identity) {
         emit identityRemoved(id);
         Core::removeIdentity(user(), id);
+        saveIdentityAvatars();
         identity->deleteLater();
     }
 }

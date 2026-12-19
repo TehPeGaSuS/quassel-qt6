@@ -150,6 +150,7 @@ public:
         Typing,               ///< IRCv3 typing notifications relayed between clients and IRC
         HistorySearch,        ///< Search the whole stored history on the core
         UserAvatars,          ///< IrcUser carries its IRCv3 metadata avatar URL
+        IdentityAvatars,      ///< Identity has an avatar link, which the core sets on networks with IRCv3 metadata
     };
     Q_ENUM(Feature)
 

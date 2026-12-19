@@ -951,14 +951,12 @@ void CoreSessionEventProcessor::processIrcEvent005(IrcEvent* e)
         return;
 
     QString key, value;
-    bool metadataAnnounced = false;
     bool monitorAnnounced = false;
     for (int i = 0; i < e->params().count() - 1; i++) {
         QString key = e->params()[i].section("=", 0, 0);
         QString value = e->params()[i].section("=", 1);
         e->network()->addSupport(key, value);
         monitorAnnounced = monitorAnnounced || key == QLatin1String("MONITOR");
-        metadataAnnounced = metadataAnnounced || key == QLatin1String("METADATA");
     }
 
     /* determine our prefixes here to get an accurate result */
@@ -966,8 +964,8 @@ void CoreSessionEventProcessor::processIrcEvent005(IrcEvent* e)
 
     if (monitorAnnounced)
         coreNetwork(e)->monitorSupportAnnounced();
-    if (metadataAnnounced)
-        coreNetwork(e)->metadataSupportAnnounced();
+    // Not only when a METADATA token is there: draft/metadata-2 servers only have the capability
+    coreNetwork(e)->metadataSupportAnnounced();
 }
 
 /* METADATA <target> <key> <visibility> [:<value>]: a subscribed key changed */
@@ -1011,6 +1009,9 @@ void CoreSessionEventProcessor::processIrcEvent765(IrcEvent* e)
 
 void CoreSessionEventProcessor::processIrcEvent766(IrcEvent* e)
 {
+    // Also how Ergo tells everyone that an avatar was removed
+    if (e->params().count() >= 2 && e->params()[1].compare(QLatin1String("avatar"), Qt::CaseInsensitive) == 0)
+        coreNetwork(e)->setAvatar(e->params()[0], QString());
     if (e->params().count() >= 2 && coreNetwork(e)->isAutoMetadataReply(e->params()[0], e->params()[1]))
         e->setFlag(EventManager::Silent);
 }
@@ -1018,12 +1019,12 @@ void CoreSessionEventProcessor::processIrcEvent766(IrcEvent* e)
 /* ERR_KEYNOTSET / ERR_KEYNOPERMISSION: "<target> <key> :..." (services refuse avatar lookups) */
 void CoreSessionEventProcessor::processIrcEvent768(IrcEvent* e)
 {
-    processIrcEvent766(e);
+    processIrcEvent775(e);
 }
 
 void CoreSessionEventProcessor::processIrcEvent769(IrcEvent* e)
 {
-    processIrcEvent766(e);
+    processIrcEvent775(e);
 }
 
 void CoreSessionEventProcessor::processIrcEvent770(IrcEvent* e)

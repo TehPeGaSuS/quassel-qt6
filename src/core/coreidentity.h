@@ -74,7 +74,10 @@ public:
     inline void setSslCert(const QSslCertificate& cert) { _sslCert = cert; }
     void setSslCert(const QByteArray& encoded);
 
+    void setAvatarUrl(const QString& url) override;
+
 private:
+    SignalProxy* _proxy{nullptr};
     QSslKey _sslKey;
     QSslCertificate _sslCert;
 

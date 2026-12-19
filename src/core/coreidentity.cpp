@@ -20,6 +20,7 @@
 
 #include "coreidentity.h"
 
+#include "peer.h"
 #include "signalproxy.h"
 
 CoreIdentity::CoreIdentity(IdentityId id, QObject* parent)
@@ -50,6 +51,7 @@ CoreIdentity::CoreIdentity(const CoreIdentity& other, QObject* parent)
 
 void CoreIdentity::synchronize(SignalProxy* proxy)
 {
+    _proxy = proxy;
     proxy->synchronize(this);
     proxy->synchronize(&_certManager);
 }
@@ -67,6 +69,20 @@ void CoreIdentity::setSslKey(const QByteArray& encoded)
 void CoreIdentity::setSslCert(const QByteArray& encoded)
 {
     setSslCert(QSslCertificate(encoded));
+}
+
+void CoreIdentity::setAvatarUrl(const QString& url)
+{
+    if (!_proxy) {
+        Identity::setAvatarUrl(url);
+        return;
+    }
+    // Only to clients that know the field (older ones would log "no slot")
+    QSet<Peer*> peers;
+    for (Peer* peer : _proxy->peers())
+        if (peer->hasFeature(Quassel::Feature::IdentityAvatars))
+            peers.insert(peer);
+    _proxy->restrictTargetPeers(peers, [&] { Identity::setAvatarUrl(url); });
 }
 
 // ========================================

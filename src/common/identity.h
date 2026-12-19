@@ -57,6 +57,7 @@ class COMMON_EXPORT Identity : public SyncableObject
     Q_PROPERTY(QString kickReason READ kickReason WRITE setKickReason)
     Q_PROPERTY(QString partReason READ partReason WRITE setPartReason)
     Q_PROPERTY(QString quitReason READ quitReason WRITE setQuitReason)
+    Q_PROPERTY(QString avatarUrl READ avatarUrl WRITE setAvatarUrl)
 
 public:
     Identity(IdentityId id = 0, QObject* parent = nullptr);
@@ -88,6 +89,7 @@ public:
     inline const QString& kickReason() const { return _kickReason; }
     inline const QString& partReason() const { return _partReason; }
     inline const QString& quitReason() const { return _quitReason; }
+    inline const QString& avatarUrl() const { return _avatarUrl; }
 
 public slots:
     void setId(IdentityId id);
@@ -109,6 +111,7 @@ public slots:
     void setKickReason(const QString& reason);
     void setPartReason(const QString& reason);
     void setQuitReason(const QString& reason);
+    virtual void setAvatarUrl(const QString& url);
 
     void copyFrom(const Identity& other);
 
@@ -148,7 +151,7 @@ private:
     bool _detachAwayEnabled;
     QString _detachAwayReason;
     bool _detachAwayReasonEnabled;
-    QString _ident, _kickReason, _partReason, _quitReason;
+    QString _ident, _kickReason, _partReason, _quitReason, _avatarUrl;
 
     void init();
     QString defaultNick();

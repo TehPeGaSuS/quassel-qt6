@@ -219,6 +219,7 @@ private slots:
     void clientsDisconnected();
 
     void updateIdentityBySender();
+    void saveIdentityAvatars();
 
     void saveSessionState() const;
 

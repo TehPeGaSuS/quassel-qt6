@@ -114,6 +114,16 @@ void removeStsPolicy(const QString& host)
 
 }  // namespace
 
+static QString avatarSettingName(NetworkId id)
+{
+    return QStringLiteral("NetworkAvatars/%1").arg(id.toInt());
+}
+
+static QString ownAvatarSettingName(NetworkId id)
+{
+    return QStringLiteral("OwnAvatar/%1").arg(id.toInt());
+}
+
 CoreNetwork::CoreNetwork(const NetworkId& networkid, CoreSession* session)
     : Network(networkid, session)
     , _coreSession(session)
@@ -129,6 +139,8 @@ CoreNetwork::CoreNetwork(const NetworkId& networkid, CoreSession* session)
     // Remembered avatars: shown right away after a core restart or reconnect,
     // until the server tells us something newer.
     loadAvatars();
+    _ownAvatar = Core::getUserSetting(_coreSession->user(), ownAvatarSettingName(networkId())).toString();
+    connect(this, &Network::identitySet, this, &CoreNetwork::sendOwnAvatar);
     _avatarSaveTimer.setSingleShot(true);
     _avatarSaveTimer.setInterval(10000);
     connect(&_avatarSaveTimer, &QTimer::timeout, this, &CoreNetwork::saveAvatars);
@@ -367,6 +379,7 @@ void CoreNetwork::connectToIrc(bool reconnecting)
     _avatarRequested.clear();
     _metadataSubPending = false;
     _metadataSubscribed = false;
+    _ownAvatarSent = false;
     _saslMechanism.clear();
     _saslScramFailed = false;
 
@@ -1408,7 +1421,7 @@ void CoreNetwork::serverCapAcknowledged(const QString& capability)
             _autoWhoTimer.stop();
     }
 
-    // Metadata cap enabled later (CAP NEW): subscribe now if ISUPPORT already announced METADATA
+    // Metadata cap enabled later (CAP NEW); during registration this waits for ISUPPORT
     if (capability == IrcCap::METADATA || capability == IrcCap::METADATA_2)
         metadataSupportAnnounced();
 
@@ -2582,12 +2595,51 @@ void CoreNetwork::handleMonitorListFull(const QStringList& nicks)
 // ---------------------------------------------------------------------------------------------
 // Avatars (IRCv3 metadata)
 
+// The link may leave the size to the client; 128 px is enough for what clients show
+static QString cleanAvatarLink(const QString& link, int maxLength)
+{
+    const QString url = QString(link).replace(QLatin1String("{size}"), QLatin1String("128"));
+    const QUrl parsed(url, QUrl::StrictMode);
+    if (url.isEmpty() || url.size() > maxLength || !parsed.isValid() || parsed.host().isEmpty()
+        || (parsed.scheme() != "https" && parsed.scheme() != "http"))
+        return {};
+    return url;
+}
+
+bool CoreNetwork::metadataUsable() const
+{
+    return !support("METADATA").isNull() || capEnabled(IrcCap::METADATA) || capEnabled(IrcCap::METADATA_2);
+}
+
+void CoreNetwork::sendOwnAvatar()
+{
+    if (!isConnected() || !metadataUsable() || !identityPtr())
+        return;
+    // The others get the link in one IRC line together with our hostmask, so it can't be long
+    const QString link = identityPtr()->avatarUrl().trimmed();
+    static const QRegularExpression unsafe(QStringLiteral("[\\s\\x00-\\x20\\x7f]"));
+    const QString wanted = link.contains(unsafe) || cleanAvatarLink(link, 300).isEmpty() ? QString() : link;
+    const bool first = !_ownAvatarSent;
+    _ownAvatarSent = true;
+    // Without a link, leave alone what wasn't set by us
+    if (wanted == _ownAvatar && (wanted.isEmpty() || !first))
+        return;
+    putRawLine(serverEncode(wanted.isEmpty() ? QStringLiteral("METADATA * SET avatar") : QStringLiteral("METADATA * SET avatar :%1").arg(wanted)));
+    if (wanted != _ownAvatar) {
+        _ownAvatar = wanted;
+        Core::setUserSetting(_coreSession->user(), ownAvatarSettingName(networkId()), wanted);
+        setAvatar(myNick(), wanted);
+    }
+}
+
 void CoreNetwork::metadataSupportAnnounced()
 {
+    if (!_ownAvatarSent)
+        sendOwnAvatar();
     // SUB only with the cap: without it (e.g. behind ZNC, which doesn't pass it on) the subscription
     // would be shared by every client of the bouncer, which then sees METADATA lines it can't parse.
     // GET on demand still works without the cap.
-    if (!isConnected() || _metadataSubscribed || support("METADATA").isNull()
+    if (!isConnected() || _metadataSubscribed
         || !(capEnabled(IrcCap::METADATA) || capEnabled(IrcCap::METADATA_2)))
         return;
     _metadataSubscribed = true;
@@ -2595,14 +2647,14 @@ void CoreNetwork::metadataSupportAnnounced()
     putRawLine(serverEncode(QStringLiteral("METADATA * SUB avatar")), true);
 }
 
-void CoreNetwork::setAvatar(const QString& nick, const QString& link)
+void CoreNetwork::setAvatar(const QString& target, const QString& link)
 {
+    // Replies to our own SET may name us "*"
+    const QString nick = target == QLatin1String("*") ? myNick() : target;
     if (nick.isEmpty() || isChannelName(nick))
         return;
-    // The link may leave the size to us; 128 px is enough for what clients show
-    const QString url = QString(link).replace(QLatin1String("{size}"), QLatin1String("128"));
-    const QUrl parsed(url, QUrl::StrictMode);
-    const bool valid = !(url.isEmpty() || url.size() > 1024 || !parsed.isValid() || (parsed.scheme() != "https" && parsed.scheme() != "http"));
+    const QString url = cleanAvatarLink(link, 1024);
+    const bool valid = !url.isEmpty();
     const QString key = nick.toLower();
     if (valid ? _avatars.value(key) != url : _avatars.contains(key)) {
         if (valid)
@@ -2654,7 +2706,7 @@ QString CoreNetwork::avatarFor(const QString& nick, bool request)
             syncAvatar(user, *it);
         return *it;
     }
-    if (request && isConnected() && !nick.isEmpty() && !support("METADATA").isNull() && !_avatarRequested.contains(key)) {
+    if (request && isConnected() && !nick.isEmpty() && metadataUsable() && !_avatarRequested.contains(key)) {
         _avatarRequested.insert(key);
         putBulkLine(serverEncode(QStringLiteral("METADATA %1 GET avatar").arg(nick)));
     }
@@ -2671,11 +2723,6 @@ bool CoreNetwork::takeMetadataSubEnd()
     const bool pending = _metadataSubPending;
     _metadataSubPending = false;
     return pending;
-}
-
-static QString avatarSettingName(NetworkId id)
-{
-    return QStringLiteral("NetworkAvatars/%1").arg(id.toInt());
 }
 
 void CoreNetwork::loadAvatars()
