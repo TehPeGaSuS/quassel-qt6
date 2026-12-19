@@ -2595,10 +2595,12 @@ void CoreNetwork::metadataSupportAnnounced()
     putRawLine(serverEncode(QStringLiteral("METADATA * SUB avatar")), true);
 }
 
-void CoreNetwork::setAvatar(const QString& nick, const QString& url)
+void CoreNetwork::setAvatar(const QString& nick, const QString& link)
 {
     if (nick.isEmpty() || isChannelName(nick))
         return;
+    // The link may leave the size to us; 128 px is enough for what clients show
+    const QString url = QString(link).replace(QLatin1String("{size}"), QLatin1String("128"));
     const QUrl parsed(url, QUrl::StrictMode);
     const bool valid = !(url.isEmpty() || url.size() > 1024 || !parsed.isValid() || (parsed.scheme() != "https" && parsed.scheme() != "http"));
     const QString key = nick.toLower();

@@ -530,7 +530,7 @@ public:
     //! ISUPPORT announced METADATA: subscribe to avatar changes
     void metadataSupportAnnounced();
     //! A METADATA notification or 761 reply for a nick; empty url = avatar removed
-    void setAvatar(const QString& nick, const QString& url);
+    void setAvatar(const QString& nick, const QString& link);
     void syncAvatar(IrcUser* user, const QString& url);
     void renameAvatar(const QString& oldNick, const QString& newNick);
     //! Known avatar URL for nick; if unknown and request is true, asks the server once
